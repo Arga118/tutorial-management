@@ -13,6 +13,15 @@ function jsonResponse(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
+function normalizeHeader(h) {
+  return String(h || '').trim().toLowerCase().replace(/\s+/g, '');
+}
+
+function getNormalizedHeaders(sheet) {
+  const lastCol = Math.max(sheet.getLastColumn(), 1);
+  return sheet.getRange(1, 1, 1, lastCol).getDisplayValues()[0].map(normalizeHeader);
+}
+
 function doGet(e) {
   const key = (e && e.parameter && e.parameter.key) || '';
   if (API_KEY && key !== API_KEY) {
@@ -53,8 +62,7 @@ function ensureSheets(ss) {
 }
 
 function ensureAdminColumns(sheet) {
-  const lastCol = Math.max(sheet.getLastColumn(), 1);
-  const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h).trim().toLowerCase());
+  const headers = getNormalizedHeaders(sheet);
   let userCol = headers.indexOf('username') + 1;
   let passCol = headers.indexOf('password') + 1;
 
@@ -87,8 +95,8 @@ function getSheetData(ss, sheetName) {
   };
 
   const headers = rows[0].map(h => {
-    const clean = String(h).trim();
-    return canonicalMap[clean.toLowerCase()] || clean;
+    const norm = normalizeHeader(h);
+    return canonicalMap[norm] || String(h).trim();
   });
 
   return rows.slice(1).map(row => {
@@ -104,7 +112,7 @@ function findRowById(sheet, idColIndex, targetId) {
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) return -1;
   const ids = sheet.getRange(2, idColIndex, lastRow - 1, 1).getDisplayValues();
-  const cleanTarget = String(targetId).trim().toLowerCase();
+  const cleanTarget = String(targetId || '').trim().toLowerCase();
   for (let i = 0; i < ids.length; i++) {
     if (String(ids[i][0]).trim().toLowerCase() === cleanTarget) return i + 2;
   }
@@ -117,14 +125,28 @@ function handleAction(action, p) {
   p = p || {};
 
   if (action === 'addStudent') {
-    ss.getSheetByName('Students').appendRow([
-      p.id, p.name, p.class, p.billingType, p.hourlyRate, p.rateAmount, p.ratePer,
-      p.status || 'Active'
-    ]);
+    const sheet = ss.getSheetByName('Students');
+    const headers = getNormalizedHeaders(sheet);
+    const rowData = new Array(Math.max(headers.length, 8)).fill('');
+    const fieldMap = {
+      id: p.id,
+      name: p.name,
+      class: p.class,
+      billingtype: p.billingType,
+      hourlyrate: p.hourlyRate,
+      rateamount: p.rateAmount,
+      rateper: p.ratePer,
+      status: p.status || 'Active'
+    };
+    Object.keys(fieldMap).forEach(k => {
+      const idx = headers.indexOf(k);
+      if (idx !== -1) rowData[idx] = fieldMap[k];
+    });
+    sheet.appendRow(rowData);
+
   } else if (action === 'editStudent') {
     const sheet = ss.getSheetByName('Students');
-    const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0]
-      .map(h => String(h).trim().toLowerCase());
+    const headers = getNormalizedHeaders(sheet);
     const idCol = headers.indexOf('id') + 1 || 1;
     const rowNum = findRowById(sheet, idCol, p.id);
 
@@ -151,23 +173,38 @@ function handleAction(action, p) {
 
   } else if (action === 'updateStudentStatus') {
     const sheet = ss.getSheetByName('Students');
-    const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0]
-      .map(h => String(h).trim().toLowerCase());
+    const headers = getNormalizedHeaders(sheet);
     const idCol = headers.indexOf('id') + 1 || 1;
-    const statusCol = headers.indexOf('status') + 1 || 8;
-    const rowNum = findRowById(sheet, idCol, p.id);
+    let statusCol = headers.indexOf('status') + 1;
 
+    if (statusCol === 0) {
+      statusCol = sheet.getLastColumn() + 1;
+      sheet.getRange(1, statusCol).setValue('Status');
+    }
+
+    const rowNum = findRowById(sheet, idCol, p.id);
     if (rowNum <= 0) {
       return { status: 'error', message: 'Student ID not found: ' + p.id };
     }
     sheet.getRange(rowNum, statusCol).setValue(p.status);
-    
+
+  } else if (action === 'deleteStudent') {
+    const stuSheet = ss.getSheetByName('Students');
+    const headers = getNormalizedHeaders(stuSheet);
+    const idCol = headers.indexOf('id') + 1 || 1;
+
+    const rowNum = findRowById(stuSheet, idCol, p.id);
+    if (rowNum <= 0) {
+      return { status: 'error', message: 'Student ID not found: ' + p.id };
+    }
+    stuSheet.deleteRow(rowNum);
+
     if (p.deleteSchedules) {
       const schSheet = ss.getSheetByName('Schedules');
       const lastRow = schSheet.getLastRow();
       if (lastRow >= 2) {
-        const schHeaders = schSheet.getRange(1, 1, 1, schSheet.getLastColumn()).getDisplayValues()[0];
-        const stuIdCol = schHeaders.findIndex(h => String(h).trim().toLowerCase() === 'studentid') + 1 || 2;
+        const schHeaders = getNormalizedHeaders(schSheet);
+        const stuIdCol = schHeaders.indexOf('studentid') + 1 || 2;
         const stuIds = schSheet.getRange(2, stuIdCol, lastRow - 1, 1).getDisplayValues();
         const cleanTarget = String(p.id).trim().toLowerCase();
         for (let i = stuIds.length - 1; i >= 0; i--) {
@@ -177,22 +214,28 @@ function handleAction(action, p) {
         }
       }
     }
+
   } else if (action === 'updateAdminCredentials') {
     const sheet = ss.getSheetByName('Students');
     const { userCol, passCol } = ensureAdminColumns(sheet);
-    let rowNum = findRowById(sheet, 1, 'ADMIN');
+    const headers = getNormalizedHeaders(sheet);
+    const idCol = headers.indexOf('id') + 1 || 1;
+    const statusCol = headers.indexOf('status') + 1 || 8;
+    const nameCol = headers.indexOf('name') + 1 || 2;
+    let rowNum = findRowById(sheet, idCol, 'ADMIN');
 
     if (rowNum > 0) {
       sheet.getRange(rowNum, userCol).setValue(p.username);
       sheet.getRange(rowNum, passCol).setValue(p.password);
     } else {
       const newRow = sheet.getLastRow() + 1;
-      sheet.getRange(newRow, 1).setValue('ADMIN');
-      sheet.getRange(newRow, 2).setValue('Administrator');
-      sheet.getRange(newRow, 8).setValue('Admin');
+      sheet.getRange(newRow, idCol).setValue('ADMIN');
+      sheet.getRange(newRow, nameCol).setValue('Administrator');
+      sheet.getRange(newRow, statusCol).setValue('Admin');
       sheet.getRange(newRow, userCol).setValue(p.username);
       sheet.getRange(newRow, passCol).setValue(p.password);
     }
+
   } else if (action === 'addSchedule') {
     ss.getSheetByName('Schedules').appendRow([
       p.scheduleId, p.studentId, p.day || '', p.time, p.date || '', p.approvalStatus || 'Approved'
