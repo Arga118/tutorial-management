@@ -123,28 +123,45 @@ function handleAction(action, p) {
     ]);
   } else if (action === 'editStudent') {
     const sheet = ss.getSheetByName('Students');
-    const rowNum = findRowById(sheet, 1, p.id);
-    if (rowNum > 0) {
-      sheet.getRange(rowNum, 2, 1, 7).setValues([[
-        p.name, p.class, p.billingType, p.hourlyRate, p.rateAmount, p.ratePer,
-        p.status || 'Active'
-      ]]);
+    const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0]
+      .map(h => String(h).trim().toLowerCase());
+    const idCol = headers.indexOf('id') + 1 || 1;
+    const rowNum = findRowById(sheet, idCol, p.id);
+
+    if (rowNum <= 0) {
+      return { status: 'error', message: 'Student ID not found: ' + p.id };
     }
+
+    const fieldMap = {
+      name: p.name,
+      class: p.class,
+      billingtype: p.billingType,
+      hourlyrate: p.hourlyRate,
+      rateamount: p.rateAmount,
+      rateper: p.ratePer,
+      status: p.status || 'Active'
+    };
+
+    Object.keys(fieldMap).forEach(key => {
+      const colIdx = headers.indexOf(key) + 1;
+      if (colIdx > 0 && fieldMap[key] !== undefined) {
+        sheet.getRange(rowNum, colIdx).setValue(fieldMap[key]);
+      }
+    });
+
   } else if (action === 'updateStudentStatus') {
     const sheet = ss.getSheetByName('Students');
-    const rowNum = findRowById(sheet, 1, p.id);
-    if (rowNum > 0) sheet.getRange(rowNum, 8).setValue(p.status);
-  } else if (action === 'deleteStudent') {
-    const stuSheet = ss.getSheetByName('Students');
-    const headers = stuSheet.getRange(1, 1, 1, stuSheet.getLastColumn()).getDisplayValues()[0];
-    const idCol = headers.findIndex(h => String(h).trim().toLowerCase() === 'id') + 1 || 1;
+    const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0]
+      .map(h => String(h).trim().toLowerCase());
+    const idCol = headers.indexOf('id') + 1 || 1;
+    const statusCol = headers.indexOf('status') + 1 || 8;
+    const rowNum = findRowById(sheet, idCol, p.id);
 
-    const rowNum = findRowById(stuSheet, idCol, p.id);
     if (rowNum <= 0) {
-      return { status: 'error', message: 'Student ID not found in sheet: ' + p.id };
+      return { status: 'error', message: 'Student ID not found: ' + p.id };
     }
-    stuSheet.deleteRow(rowNum);
-
+    sheet.getRange(rowNum, statusCol).setValue(p.status);
+    
     if (p.deleteSchedules) {
       const schSheet = ss.getSheetByName('Schedules');
       const lastRow = schSheet.getLastRow();
