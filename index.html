@@ -1034,16 +1034,58 @@
     function openEditModal(id) {
         const s = state.students.find(stu => stu.ID === id);
         if (!s) return;
+        const cleanRate = String(s.RateAmount || s.HourlyRate || 0).replace(/[^0-9.]/g, '');
         document.getElementById('edit-stu-id').value = s.ID;
         document.getElementById('edit-stu-name').value = s.Name;
         document.getElementById('edit-stu-class').value = s.Class;
         document.getElementById('edit-stu-billing').value = s.BillingType;
         document.getElementById('edit-stu-status').value = s.Status || 'Active';
-        document.getElementById('edit-stu-rate').value = s.RateAmount || s.HourlyRate;
-        document.getElementById('edit-stu-rate-per').value = s.RatePer || 1;
+        document.getElementById('edit-stu-rate').value = cleanRate;
+        document.getElementById('edit-stu-rate-per').value = String(s.RatePer || 1);
         document.getElementById('edit-student-modal').classList.remove('hidden');
     }
 
+    async function saveEditStudent(e) {
+        e.preventDefault();
+        const id = document.getElementById('edit-stu-id').value;
+        const rAmt = parseFloat(document.getElementById('edit-stu-rate').value) || 0;
+        const rPer = parseFloat(document.getElementById('edit-stu-rate-per').value) || 1;
+        const payload = {
+            id,
+            name: document.getElementById('edit-stu-name').value.trim(),
+            class: document.getElementById('edit-stu-class').value,
+            billingType: document.getElementById('edit-stu-billing').value,
+            status: document.getElementById('edit-stu-status').value,
+            rateAmount: rAmt,
+            ratePer: rPer,
+            hourlyRate: rAmt / rPer
+        };
+        try {
+            const res = await saveToDB('editStudent', payload);
+            if (res && res.status === 'success') {
+                const idx = state.students.findIndex(s => s.ID === id);
+                if (idx !== -1) {
+                    state.students[idx] = {
+                        ...state.students[idx],
+                        Name: payload.name,
+                        Class: payload.class,
+                        BillingType: payload.billingType,
+                        Status: payload.status,
+                        RateAmount: payload.rateAmount,
+                        RatePer: payload.ratePer,
+                        HourlyRate: payload.hourlyRate
+                    };
+                }
+                showToast('Student updated in Google Sheets!');
+                closeEditModal();
+                renderAllAdmin();
+            } else {
+                showToast('Update failed: ' + (res?.message || 'Unknown error'));
+            }
+        } catch (err) {
+            showToast('Update failed: ' + err.message);
+        }
+    }
     function closeEditModal() { document.getElementById('edit-student-modal').classList.add('hidden'); }
 
     async function saveEditStudent(e) {
