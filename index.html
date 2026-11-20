@@ -1555,7 +1555,7 @@
         document.getElementById('draft-dates').innerText = details.map(d => d.date).join(', ') || 'No new dates';
         document.getElementById('draft-rate').innerText = formatIDR(rate);
         document.getElementById('draft-total').innerText = formatIDR(total);
-        document.getElementById('wa-message-preview').value = `*Tutorial Management Invoice*\n\n*Student:* ${student.Name}\n*Period:* ${period}\n\n*Meeting Details:*\n` + details.map(d => `${d.date} (${d.hours} hrs) = ${formatIDR(d.fee)}`).join('\n') + `\n----------------------\n*Total Due: ${formatIDR(total)}*\n\nPlease process the payment at your earliest convenience. Thank you!`;
+        document.getElementById('wa-message-preview').value = `*Invoice*\n\n*Student:* ${student.Name}\n*Period:* ${period}\n\n*Meeting Details:*\n` + details.map(d => `${d.date} (${d.hours} hrs) = ${formatIDR(d.fee)}`).join('\n') + `\n----------------------\n*Total Due: ${formatIDR(total)}*\n\nPlease process the payment at your earliest convenience. Thank you!`;
         document.getElementById('draft-bill-box').classList.remove('hidden');
         window.currentDraft = { studentId, hours, rate, total, details };
     }
