@@ -1,0 +1,1613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tutorial Management</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; margin: 0; padding: 0; }
+        @media print {
+            body * { visibility: hidden; }
+            #print-area, #print-area * { visibility: visible; }
+            #print-area { position: absolute; left: 0; top: 0; width: 100%; background: white; padding: 20px; }
+        }
+    </style>
+</head>
+<body class="text-gray-800 antialiased min-h-screen flex flex-col">
+
+    <!-- ADMIN LOGIN -->
+    <div id="login-screen" class="flex-1 flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 min-h-screen">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-8">
+            <div class="text-center mb-6">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-indigo-100 text-indigo-700 mb-4">
+                    <i class="fas fa-chalkboard-teacher text-3xl"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-gray-900 tracking-wide">Tutorial Management</h1>
+                <p class="text-sm text-gray-500 mt-1">Sign in to manage students, schedules & billing</p>
+            </div>
+
+            <div id="login-loading" class="text-center py-4 text-indigo-600 text-sm font-medium">
+                <i class="fas fa-spinner fa-spin mr-2"></i> Syncing with Google Sheets...
+            </div>
+
+            <div id="login-controls" class="hidden space-y-5">
+                <div id="login-error" class="hidden bg-red-50 text-red-600 text-sm p-3 rounded-lg border border-red-200"></div>
+
+                <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Admin Username</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400"><i class="fas fa-user-shield"></i></span>
+                            <input type="text" id="login-username" required class="w-full pl-10 border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="admin">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400"><i class="fas fa-lock"></i></span>
+                            <input type="password" id="login-password" required class="w-full pl-10 border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="Enter password">
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 px-4 rounded-lg transition shadow-md">
+                        Sign In as Tutor
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ADMIN DASHBOARD -->
+    <div class="hidden flex-col min-h-screen w-full" id="admin-app-content">
+        <nav class="bg-indigo-700 shadow-lg sticky top-0 z-40">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex items-center justify-between h-16">
+                    <div class="flex items-center">
+                        <i class="fas fa-calculator text-white text-2xl mr-3"></i>
+                        <span class="font-bold text-xl text-white tracking-wider">Tutorial Management</span>
+                    </div>
+                    <div class="flex items-center space-x-1 sm:space-x-3 overflow-x-auto">
+                        <button class="nav-btn bg-indigo-800 text-white px-3 py-2 rounded-md text-sm font-medium transition whitespace-nowrap" id="tab-students" onclick="switchTab('students')"><i class="fas fa-users mr-1"></i> Students</button>
+                        <button class="nav-btn text-indigo-100 hover:bg-indigo-600 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition whitespace-nowrap relative" id="tab-schedule" onclick="switchTab('schedule')">
+                            <i class="fas fa-clock mr-1"></i> Schedule
+                            <span id="nav-req-badge" class="hidden ml-1 bg-amber-400 text-indigo-950 text-xs font-bold px-1.5 py-0.5 rounded-full">0</span>
+                        </button>
+                        <button class="nav-btn text-indigo-100 hover:bg-indigo-600 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition whitespace-nowrap" id="tab-sessions" onclick="switchTab('sessions')"><i class="fas fa-calendar-check mr-1"></i> Attendance</button>
+                        <button class="nav-btn text-indigo-100 hover:bg-indigo-600 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition whitespace-nowrap relative" id="tab-billing" onclick="switchTab('billing')">
+                            <i class="fas fa-file-invoice-dollar mr-1"></i> Billing & Recap
+                            <span id="nav-pay-badge" class="hidden ml-1 bg-amber-400 text-indigo-950 text-xs font-bold px-1.5 py-0.5 rounded-full">0</span>
+                        </button>
+                        <button onclick="refreshFromSheet()" class="text-indigo-200 hover:text-white px-2.5 py-2 text-sm" title="Sync Sheet Data"><i class="fas fa-sync-alt" id="sync-icon"></i></button>
+                        <button onclick="openAdminSettingsModal()" class="text-indigo-200 hover:text-white px-2.5 py-2 text-sm" title="Admin Account Settings"><i class="fas fa-cog"></i></button>
+                        <button onclick="logout()" class="text-indigo-200 hover:text-white px-3 py-2 text-sm border-l border-indigo-500 ml-1" title="Logout"><i class="fas fa-sign-out-alt"></i></button>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 pb-24">
+            <!-- STUDENTS -->
+            <section class="space-y-6" id="view-students">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <div>
+                        <h2 class="text-2xl font-bold text-gray-900">Student Directory</h2>
+                        <p class="text-xs text-gray-500">Manage student profiles, rates, billing types, and active/holiday statuses.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="flex bg-white rounded-lg shadow p-1 text-xs font-medium">
+                            <button onclick="setStudentStatusFilter('ALL')" id="filter-stu-ALL" class="px-2.5 py-1 rounded bg-indigo-600 text-white">All</button>
+                            <button onclick="setStudentStatusFilter('Active')" id="filter-stu-Active" class="px-2.5 py-1 rounded text-gray-600 hover:bg-gray-100">Active</button>
+                            <button onclick="setStudentStatusFilter('On Holiday')" id="filter-stu-On Holiday" class="px-2.5 py-1 rounded text-gray-600 hover:bg-gray-100">On Holiday</button>
+                            <button onclick="setStudentStatusFilter('Inactive')" id="filter-stu-Inactive" class="px-2.5 py-1 rounded text-gray-600 hover:bg-gray-100">Inactive</button>
+                        </div>
+                        <div class="flex gap-1 bg-white rounded-lg shadow p-1">
+                            <button class="bg-indigo-100 text-indigo-700 px-3 py-1 rounded shadow-sm text-sm" id="btn-view-list" onclick="toggleViewMode('list')"><i class="fas fa-list"></i></button>
+                            <button class="text-gray-500 hover:bg-gray-100 px-3 py-1 rounded text-sm" id="btn-view-card" onclick="toggleViewMode('card')"><i class="fas fa-th-large"></i></button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-md p-6 border border-gray-100">
+                    <h3 class="text-lg font-semibold mb-4 border-b pb-2">Add New Student</h3>
+                    <form class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4" id="form-student" onsubmit="addStudent(event)">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
+                            <input class="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 outline-none" id="stu-name" required type="text" placeholder="e.g. Alex Pratama">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Class/Grade</label>
+                            <select class="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 outline-none" id="stu-class">
+                                <option>Grade 1</option>
+                                <option>Grade 2</option>
+                                <option>Grade 3</option>
+                                <option>Grade 4</option>
+                                <option>Grade 5</option>
+                                <option>Grade 6</option>
+                                <option>Grade 7</option>
+                                <option>Grade 8</option>
+                                <option>Grade 9</option>
+                                <option>Grade 10</option>
+                                <option>Grade 11</option>
+                                <option>Grade 12</option>
+                                <option>Other</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Billing Type</label>
+                            <select class="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 outline-none" id="stu-billing">
+                                <option>Monthly</option><option>Daily</option>
+                            </select>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Rate (Rp)</label>
+                                <input class="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 outline-none" id="stu-rate" min="0" required step="1000" type="number" placeholder="150000">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Per</label>
+                                <select class="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 outline-none" id="stu-rate-per">
+                                    <option value="1">1 Hr</option><option value="1.5">1.5 Hrs</option><option value="2">2 Hrs</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                                <select class="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 outline-none" id="stu-status">
+                                    <option value="Active">Active</option><option value="On Holiday">On Holiday</option><option value="Inactive">Inactive</option>
+                                </select>
+                            </div>
+                            <div class="flex items-end">
+                                <button class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-3 rounded-lg transition shadow-sm text-sm" type="submit">
+                                    <i class="fas fa-plus mr-1"></i> Save
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+
+                <div id="students-container"></div>
+            </section>
+
+            <!-- SCHEDULE -->
+            <section class="hidden space-y-6" id="view-schedule">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <div>
+                        <h2 class="text-2xl font-bold text-gray-900">Teaching Schedule</h2>
+                        <p class="text-xs text-gray-500">Switch between Monthly Calendar Mode and Weekly Routine Grid.</p>
+                    </div>
+                    <div class="flex bg-white rounded-xl shadow-sm p-1 border border-gray-200 text-xs font-semibold">
+                        <button type="button" id="btn-sch-mode-calendar" onclick="setScheduleViewMode('calendar')" class="px-3.5 py-2 rounded-lg bg-indigo-600 text-white transition flex items-center gap-1.5">
+                            <i class="fas fa-calendar-alt"></i> Calendar Mode
+                        </button>
+                        <button type="button" id="btn-sch-mode-grid" onclick="setScheduleViewMode('grid')" class="px-3.5 py-2 rounded-lg text-gray-600 hover:bg-gray-100 transition flex items-center gap-1.5">
+                            <i class="fas fa-columns"></i> Weekly Grid
+                        </button>
+                    </div>
+                </div>
+
+                <div id="admin-pending-requests-box" class="hidden bg-amber-50 rounded-xl shadow-md p-6 border border-amber-200">
+                    <h3 class="text-lg font-bold text-amber-900 mb-3 flex items-center"><i class="fas fa-bell mr-2 text-amber-600"></i> Pending Schedule Requests</h3>
+                    <div class="overflow-x-auto bg-white rounded-lg border border-amber-200">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-amber-100/60">
+                                <tr>
+                                    <th class="px-4 py-2 text-left text-xs font-bold text-amber-900 uppercase">Student</th>
+                                    <th class="px-4 py-2 text-left text-xs font-bold text-amber-900 uppercase">Requested Date</th>
+                                    <th class="px-4 py-2 text-left text-xs font-bold text-amber-900 uppercase">Time</th>
+                                    <th class="px-4 py-2 text-right text-xs font-bold text-amber-900 uppercase">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-pending-list" class="divide-y divide-gray-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-md p-6 border border-gray-100">
+                    <h3 class="text-lg font-semibold mb-4 border-b pb-2">Add Schedule (Weekly Routine or Extra Specific Date)</h3>
+                    <form class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4" id="form-schedule" onsubmit="addSchedule(event)">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Schedule Type</label>
+                            <select class="w-full border border-indigo-300 bg-indigo-50/40 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 outline-none font-medium text-indigo-900" id="sch-type" onchange="toggleScheduleTypeInput()">
+                                <option value="weekly">Weekly Routine</option>
+                                <option value="extra">Extra / Specific Date</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Student</label>
+                            <select class="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 outline-none" id="sch-student" required></select>
+                        </div>
+                        <div id="sch-day-wrapper">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Day</label>
+                            <select class="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 outline-none" id="sch-day">
+                                <option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option>
+                            </select>
+                        </div>
+                        <div id="sch-date-wrapper" class="hidden">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Specific Date</label>
+                            <input type="date" class="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 outline-none" id="sch-date">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Time</label>
+                            <input type="time" class="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 outline-none" id="sch-time" required>
+                        </div>
+                        <div class="flex items-end">
+                            <button class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-lg transition shadow-sm" type="submit">
+                                <i class="fas fa-calendar-plus mr-1"></i> Save Schedule
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <div id="admin-schedule-calendar-wrapper" class="bg-white rounded-xl shadow-md p-5 sm:p-6 border border-gray-100">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b">
+                        <div>
+                            <h3 class="text-lg font-bold text-gray-900"><i class="fas fa-calendar-alt text-indigo-600 mr-2"></i>Monthly Teaching Schedule</h3>
+                            <p class="text-xs text-gray-500">Click any date to inspect sessions or pre-fill an extra class date.</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="changeAdminCalendarMonth(-1)" class="p-2 rounded-lg border hover:bg-gray-100 text-gray-600"><i class="fas fa-chevron-left"></i></button>
+                            <span id="admin-cal-month-year" class="font-bold text-gray-900 min-w-[150px] text-center text-sm sm:text-base"></span>
+                            <button type="button" onclick="changeAdminCalendarMonth(1)" class="p-2 rounded-lg border hover:bg-gray-100 text-gray-600"><i class="fas fa-chevron-right"></i></button>
+                            <button type="button" onclick="resetAdminCalendarToday()" class="ml-1 px-3 py-1.5 text-xs font-semibold bg-indigo-50 text-indigo-700 rounded-lg hover:bg-indigo-100">Today</button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-4 text-xs mb-3">
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-indigo-600 inline-block"></span> Weekly Routine</span>
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-600 inline-block"></span> Extra / Specific Date</span>
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-amber-400 inline-block"></span> Pending Request</span>
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-amber-100 border border-amber-300 inline-block"></span> Student On Holiday</span>
+                    </div>
+
+                    <div class="grid grid-cols-7 gap-1 text-center text-xs font-bold text-gray-500 uppercase mb-1">
+                        <div class="py-1.5">Sun</div><div class="py-1.5">Mon</div><div class="py-1.5">Tue</div>
+                        <div class="py-1.5">Wed</div><div class="py-1.5">Thu</div><div class="py-1.5">Fri</div><div class="py-1.5">Sat</div>
+                    </div>
+                    <div id="admin-calendar-grid" class="grid grid-cols-7 gap-1 bg-gray-100 p-1 rounded-xl border border-gray-200"></div>
+
+                    <div class="mt-4 p-4 bg-indigo-50/70 border border-indigo-100 rounded-xl">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2.5">
+                            <span class="text-xs font-bold uppercase text-indigo-900" id="admin-cal-detail-title">Schedule Details</span>
+                            <button type="button" onclick="prefillExtraDateFromCalendar()" class="text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-3 py-1.5 rounded-lg shadow-sm w-fit">
+                                <i class="fas fa-plus mr-1"></i> Add Extra Session on This Date
+                            </button>
+                        </div>
+                        <div id="admin-cal-detail-slots" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs"></div>
+                    </div>
+                </div>
+
+                <div id="admin-schedule-grid-wrapper" class="hidden space-y-6">
+                    <div class="bg-white rounded-xl shadow-md p-6 border border-gray-100">
+                        <h3 class="text-lg font-semibold mb-3 border-b pb-2">Approved Specific / Extra Date Bookings</h3>
+                        <div id="admin-approved-dates-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4" id="schedule-grid"></div>
+                </div>
+            </section>
+
+            <!-- ATTENDANCE -->
+            <section class="hidden space-y-6" id="view-sessions">
+                <div>
+                    <h2 class="text-2xl font-bold text-gray-900">Daily Attendance</h2>
+                    <p class="text-sm text-gray-500">Pick a date to see active scheduled students, tick attendance, and set duration.</p>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-md p-6 border border-gray-100">
+                    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b">
+                        <div class="flex items-center gap-3">
+                            <div>
+                                <label class="block text-xs font-bold uppercase text-gray-500 mb-1">Select Date</label>
+                                <input type="date" id="att-picker-date" onchange="renderAttendanceChecklist()" class="border border-indigo-300 rounded-lg p-2.5 font-semibold text-gray-900 focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                            <div class="pt-5"><span id="att-day-label" class="bg-indigo-100 text-indigo-800 text-sm font-bold px-3 py-2 rounded-lg"></span></div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <select id="att-extra-student" class="border border-gray-300 rounded-lg p-2 text-sm outline-none"><option value="">+ Add unscheduled student...</option></select>
+                            <button type="button" onclick="addStudentToAttendanceChecklist()" class="bg-gray-100 hover:bg-gray-200 text-gray-800 px-3 py-2 rounded-lg text-sm font-medium border">Add</button>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto mt-4">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-4 py-3 text-left text-xs font-bold text-gray-500 uppercase w-12">Log</th>
+                                    <th class="px-4 py-3 text-left text-xs font-bold text-gray-500 uppercase">Student</th>
+                                    <th class="px-4 py-3 text-left text-xs font-bold text-gray-500 uppercase">Schedule</th>
+                                    <th class="px-4 py-3 text-left text-xs font-bold text-gray-500 uppercase">Status</th>
+                                    <th class="px-4 py-3 text-left text-xs font-bold text-gray-500 uppercase">Duration</th>
+                                </tr>
+                            </thead>
+                            <tbody id="att-checklist-body" class="divide-y divide-gray-200"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="mt-5 pt-4 border-t flex justify-end">
+                        <button onclick="saveDailyAttendance()" id="btn-save-att" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-2.5 px-6 rounded-lg transition shadow-md flex items-center">
+                            <i class="fas fa-check-double mr-2"></i> Save Selected Attendance
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-md overflow-hidden border border-gray-100">
+                    <div class="px-6 py-4 border-b bg-gray-50"><h3 class="font-bold text-gray-800">Recorded Sessions History</h3></div>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Student</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Hours</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200" id="sessions-list"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- BILLING & RECAP -->
+            <section class="hidden space-y-6" id="view-billing">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <div>
+                        <h2 class="text-2xl font-bold text-gray-900">Billing & Monthly Recap</h2>
+                        <p class="text-xs text-gray-500">Inspect monthly earnings, generate WhatsApp invoices, and issue official receipts.</p>
+                    </div>
+                    <div class="flex items-center gap-2 bg-white px-3 py-2 rounded-xl shadow-sm border border-gray-200">
+                        <label for="recap-month-picker" class="text-xs font-bold uppercase text-gray-500">Highlight Month:</label>
+                        <input type="month" id="recap-month-picker" onchange="renderMonthlyRecap()" class="text-sm font-bold text-indigo-700 outline-none bg-transparent cursor-pointer">
+                    </div>
+                </div>
+
+                <div id="admin-pending-payments-box" class="hidden bg-amber-50 rounded-xl shadow-md p-6 border border-amber-200">
+                    <h3 class="text-lg font-bold text-amber-900 mb-3 flex items-center"><i class="fas fa-money-check-alt mr-2 text-amber-600"></i> Pending Payment Confirmations</h3>
+                    <div class="overflow-x-auto bg-white rounded-lg border border-amber-200">
+                        <table class="min-w-full divide-y divide-gray-200 text-sm">
+                            <thead class="bg-amber-100/60">
+                                <tr>
+                                    <th class="px-4 py-2.5 text-left text-xs font-bold text-amber-900 uppercase">Date</th>
+                                    <th class="px-4 py-2.5 text-left text-xs font-bold text-amber-900 uppercase">Student</th>
+                                    <th class="px-4 py-2.5 text-left text-xs font-bold text-amber-900 uppercase">Details / Note</th>
+                                    <th class="px-4 py-2.5 text-left text-xs font-bold text-amber-900 uppercase">Hours</th>
+                                    <th class="px-4 py-2.5 text-left text-xs font-bold text-amber-900 uppercase">Amount</th>
+                                    <th class="px-4 py-2.5 text-right text-xs font-bold text-amber-900 uppercase">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-pending-payments-list" class="divide-y divide-gray-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="bg-white rounded-xl shadow-sm p-5 border-l-4 border-indigo-600">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-xs font-bold text-gray-400 uppercase" id="recap-card-label-hrs">Teaching Hours</p>
+                                <h3 class="text-2xl font-bold text-gray-900 mt-1" id="recap-stat-hours">0 hrs</h3>
+                            </div>
+                            <span class="p-2.5 bg-indigo-50 text-indigo-600 rounded-lg"><i class="fas fa-clock text-lg"></i></span>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-2" id="recap-stat-sessions">0 present sessions</p>
+                    </div>
+
+                    <div class="bg-white rounded-xl shadow-sm p-5 border-l-4 border-emerald-600">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-xs font-bold text-gray-400 uppercase" id="recap-card-label-earned">Total Earned (Accrued)</p>
+                                <h3 class="text-2xl font-bold text-emerald-600 mt-1" id="recap-stat-earned">Rp 0</h3>
+                            </div>
+                            <span class="p-2.5 bg-emerald-50 text-emerald-600 rounded-lg"><i class="fas fa-coins text-lg"></i></span>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-2">Calculated from attended sessions</p>
+                    </div>
+
+                    <div class="bg-white rounded-xl shadow-sm p-5 border-l-4 border-blue-600">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-xs font-bold text-gray-400 uppercase" id="recap-card-label-paid">Payments Collected</p>
+                                <h3 class="text-2xl font-bold text-blue-600 mt-1" id="recap-stat-paid">Rp 0</h3>
+                            </div>
+                            <span class="p-2.5 bg-blue-50 text-blue-600 rounded-lg"><i class="fas fa-hand-holding-usd text-lg"></i></span>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-2" id="recap-stat-paycount">0 approved invoices in this month</p>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-md border border-gray-100 overflow-hidden">
+                    <div class="px-6 py-4 border-b bg-gray-50 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                        <h3 class="font-bold text-gray-800"><i class="fas fa-chart-bar text-indigo-600 mr-2"></i>Monthly Teaching & Earnings Summary</h3>
+                        <span class="text-xs text-gray-400">Click any row to highlight month above</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200 text-sm">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase">Month</th>
+                                    <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase">Sessions</th>
+                                    <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase">Total Hours</th>
+                                    <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase">Earned Fee</th>
+                                    <th class="px-6 py-3 text-right text-xs font-bold text-gray-500 uppercase">Collected Payments</th>
+                                </tr>
+                            </thead>
+                            <tbody id="monthly-recap-table-body" class="divide-y divide-gray-200 bg-white"></tbody>
+                        </table>
+                    </div>
+                    <div id="recap-pagination-bar" class="px-6 py-3 bg-gray-50 border-t flex items-center justify-between text-xs text-gray-600"></div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="bg-white rounded-xl shadow-md p-6 border border-gray-100 lg:col-span-1 h-fit">
+                        <h3 class="text-lg font-semibold mb-4 border-b pb-2">Generate New Bill</h3>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Select Student</label>
+                                <select class="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 outline-none" id="bill-student-id"></select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Billing Period / Description</label>
+                                <input class="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-indigo-500 outline-none" id="bill-period" placeholder="e.g. November Monthly" type="text">
+                            </div>
+                            <button class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-lg transition shadow" onclick="calculateBill()">Calculate Unbilled Hours</button>
+                        </div>
+
+                        <div class="hidden mt-6 p-4 bg-indigo-50 rounded-lg border border-indigo-100" id="draft-bill-box">
+                            <h4 class="font-bold text-indigo-900 mb-2">Draft Summary</h4>
+                            <div class="text-sm text-indigo-800 space-y-1">
+                                <p class="flex justify-between"><span>Unbilled Hours:</span> <span class="font-semibold" id="draft-hours">0</span></p>
+                                <p class="flex justify-between text-xs text-indigo-600 mt-1 mb-1"><span>Meeting Dates:</span> <span class="font-medium text-right max-w-[60%]" id="draft-dates"></span></p>
+                                <p class="flex justify-between"><span>True Hourly Rate:</span> <span class="font-semibold" id="draft-rate">Rp 0</span></p>
+                                <div class="border-t border-indigo-200 my-2 pt-2 flex justify-between font-bold text-lg text-indigo-900">
+                                    <span>Total Due:</span> <span id="draft-total">Rp 0</span>
+                                </div>
+                            </div>
+                            <div class="mt-4 mb-2">
+                                <label class="block text-xs font-semibold text-indigo-800 mb-1 uppercase tracking-wide">Edit WhatsApp Message</label>
+                                <textarea id="wa-message-preview" rows="7" class="w-full border border-indigo-300 rounded-lg p-2 text-sm text-gray-700 bg-white focus:ring-2 focus:ring-indigo-500 outline-none resize-y"></textarea>
+                            </div>
+                            <div class="mt-4 space-y-2">
+                                <button class="w-full bg-blue-500 hover:bg-blue-600 text-white font-medium py-2 px-4 rounded-lg transition shadow flex items-center justify-center" onclick="sendInvoiceWA()"><i class="fab fa-whatsapp mr-2"></i> Step 1: Send Invoice (Tagih)</button>
+                                <button class="w-full bg-green-600 hover:bg-green-700 text-white font-medium py-2 px-4 rounded-lg transition shadow flex items-center justify-center" onclick="processPayment()"><i class="fas fa-check-circle mr-2"></i> Step 2: Mark as Paid</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-xl shadow-md border border-gray-100 lg:col-span-2 flex flex-col justify-between overflow-hidden">
+                        <div>
+                            <h3 class="text-lg font-semibold m-6 mb-4 border-b pb-2">Payment Ledger (Approved)</h3>
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full divide-y divide-gray-200">
+                                    <thead class="bg-gray-50">
+                                        <tr>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Student</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Period</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Amount</th>
+                                            <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Receipt</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="bg-white divide-y divide-gray-200" id="payments-list"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div id="ledger-pagination-bar" class="px-6 py-3 bg-gray-50 border-t flex items-center justify-between text-xs text-gray-600"></div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- RECEIPT PRINT AREA -->
+    <div class="hidden bg-white min-h-screen text-black" id="print-area">
+        <div class="max-w-xl mx-auto border border-gray-300 p-10 mt-10 rounded-lg shadow-sm">
+            <div class="flex justify-between items-center border-b-2 border-gray-800 pb-6 mb-6">
+                <div>
+                    <h1 class="text-3xl font-bold uppercase tracking-widest text-indigo-700 mb-1">Tutorial Management</h1>
+                    <p class="text-gray-500 text-xs">Official Payment Receipt</p>
+                </div>
+            </div>
+            <div class="flex justify-between mb-6">
+                <div>
+                    <p class="text-sm text-gray-500 uppercase font-bold">Billed To</p>
+                    <p class="font-bold text-xl mt-1 text-gray-900" id="receipt-name"></p>
+                    <p class="text-gray-600" id="receipt-class"></p>
+                </div>
+                <div class="text-right">
+                    <p class="text-sm text-gray-500 uppercase font-bold">Billing Period</p>
+                    <p class="mt-1 font-semibold text-gray-900" id="receipt-period-title"></p>
+                    <p class="mt-1 text-sm text-gray-500">Date: <span id="receipt-date"></span></p>
+                    <p class="text-sm text-gray-500">Ref: <span id="receipt-id"></span></p>
+                </div>
+            </div>
+            <table class="w-full text-left mb-6 border-collapse border border-gray-300">
+                <thead>
+                    <tr class="bg-gray-100">
+                        <th class="py-3 px-4 font-bold text-sm text-center uppercase text-gray-800 border border-gray-300 w-2/5">Date</th>
+                        <th class="py-3 px-4 font-bold text-sm text-center uppercase text-gray-800 border border-gray-300 w-1/5">Duration</th>
+                        <th class="py-3 px-4 font-bold text-sm text-center uppercase text-gray-800 border border-gray-300 w-2/5">Fee</th>
+                    </tr>
+                </thead>
+                <tbody id="receipt-table-body" class="bg-white"></tbody>
+                <tfoot>
+                    <tr class="bg-gray-50">
+                        <th colspan="2" class="py-3 px-4 font-bold text-xl text-center text-gray-900 border border-gray-300">Total</th>
+                        <th class="py-3 px-4 font-bold text-xl text-right text-indigo-700 border border-gray-300" id="receipt-total-table"></th>
+                    </tr>
+                </tfoot>
+            </table>
+            <div class="mt-8 flex justify-between items-end border-t pt-6">
+                <div class="text-sm text-gray-600">
+                    <p class="font-bold text-gray-900 text-base mb-1">Arga D. Pratama</p>
+                    <p><i class="fab fa-whatsapp text-green-500 mr-1"></i> +62 822-1313-8912</p>
+                    <p class="mt-1"><i class="fas fa-envelope text-blue-500 mr-1"></i> arga8193@gmail.com</p>
+                </div>
+                <div class="text-right text-sm text-gray-500 italic">Thank you for your payment.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST -->
+    <div class="fixed bottom-4 right-4 bg-gray-800 text-white px-6 py-3 rounded-lg shadow-lg opacity-0 transform translate-y-4 pointer-events-none z-50 flex items-center transition duration-300" id="toast">
+        <i class="fas fa-info-circle mr-3"></i>
+        <span id="toast-message">Notification</span>
+    </div>
+
+    <!-- EDIT STUDENT MODAL -->
+    <div class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center p-4" id="edit-student-modal">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
+            <h3 class="text-lg font-bold mb-4">Edit Student & Status</h3>
+            <form id="form-edit-student" onsubmit="saveEditStudent(event)">
+                <input type="hidden" id="edit-stu-id">
+                <div class="space-y-3">
+                    <div><label class="block text-sm font-medium">Name</label><input type="text" id="edit-stu-name" class="w-full border p-2 rounded" required></div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="block text-sm font-medium">Class</label>
+                            <select id="edit-stu-class" class="w-full border p-2 rounded">
+                                <option>Grade 1</option>
+                                <option>Grade 2</option>
+                                <option>Grade 3</option>
+                                <option>Grade 4</option>
+                                <option>Grade 5</option>
+                                <option>Grade 6</option>
+                                <option>Grade 7</option>
+                                <option>Grade 8</option>
+                                <option>Grade 9</option>
+                                <option>Grade 10</option>
+                                <option>Grade 11</option>
+                                <option>Grade 12</option>
+                                <option>Other</option>
+                            </select>
+                        </div>
+                        <div><label class="block text-sm font-medium">Billing</label><select id="edit-stu-billing" class="w-full border p-2 rounded"><option>Monthly</option><option>Daily</option></select></div>
+                        <div><label class="block text-sm font-medium">Status</label><select id="edit-stu-status" class="w-full border p-2 rounded font-semibold"><option value="Active">Active</option><option value="On Holiday">On Holiday</option><option value="Inactive">Inactive</option></select></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div><label class="block text-sm font-medium">Rate Amount</label><input type="number" id="edit-stu-rate" class="w-full border p-2 rounded" required></div>
+                        <div><label class="block text-sm font-medium">Rate Per</label><select id="edit-stu-rate-per" class="w-full border p-2 rounded"><option value="1">1 Hour</option><option value="1.5">1.5 Hours</option><option value="2">2 Hours</option></select></div>
+                    </div>
+                </div>
+                <div class="mt-6 flex justify-end gap-2">
+                    <button type="button" class="px-4 py-2 bg-gray-200 rounded" onclick="closeEditModal()">Cancel</button>
+                    <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ADMIN CREDENTIALS MODAL -->
+    <div class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center p-4" id="admin-settings-modal">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
+            <div class="flex justify-between items-center mb-4 border-b pb-3">
+                <h3 class="text-lg font-bold text-gray-900"><i class="fas fa-user-cog text-indigo-600 mr-2"></i>Admin Account Settings</h3>
+                <button type="button" onclick="closeAdminSettingsModal()" class="text-gray-400 hover:text-gray-700"><i class="fas fa-times"></i></button>
+            </div>
+            <form onsubmit="saveAdminCredentials(event)" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Admin Username</label>
+                    <input type="text" id="settings-admin-username" required class="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="Enter new username">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">New Password</label>
+                    <input type="password" id="settings-admin-password" required class="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="Enter new password">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Confirm New Password</label>
+                    <input type="password" id="settings-admin-password-confirm" required class="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="Re-enter new password">
+                </div>
+                <p id="settings-admin-error" class="hidden text-xs text-red-600 bg-red-50 p-2 rounded border border-red-200"></p>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeAdminSettingsModal()" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded-lg text-sm font-medium">Cancel</button>
+                    <button type="submit" id="btn-save-admin-creds" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold shadow-sm">Save Credentials</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- RECEIPT IMAGE MODAL -->
+    <div class="fixed inset-0 bg-black bg-opacity-75 hidden z-50 flex flex-col items-center justify-center p-4" id="image-modal">
+        <div class="bg-white rounded-lg p-4 max-w-2xl w-full flex flex-col max-h-[90vh]">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold text-gray-900">Receipt Ready</h3>
+                <button class="text-gray-500 hover:text-gray-800 text-xl" onclick="closeImageModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="text-sm text-gray-600 mb-4 bg-blue-50 p-3 rounded border border-blue-100 flex items-start">
+                <i class="fas fa-info-circle text-blue-500 mt-1 mr-2"></i>
+                <p><strong>Mobile:</strong> Long-press the image to "Share" or "Save".<br><strong>PC:</strong> Right-click and select "Copy Image".</p>
+            </div>
+            <div class="overflow-y-auto flex-1 bg-gray-100 p-2 rounded flex justify-center border border-gray-200">
+                <img alt="Receipt Image" class="shadow-lg border border-gray-300 max-w-full h-auto" id="generated-receipt-img" src="">
+            </div>
+            <div class="mt-4 flex justify-end">
+                <button class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium py-2 px-4 rounded transition" onclick="closeImageModal()">Close</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzRGotkkmfwK6PBwULfELsmRpNYFCgkc3AzOct47urUn_f9nFOocXG6eowkyzYourA/exec';
+    const GAS_API_KEY = 'M4THISME_SECRET_2026';
+
+    const RECAP_PAGE_SIZE = 5;
+    const LEDGER_PAGE_SIZE = 10;
+    const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const GRID_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+    const state = {
+        students: [],
+        sessions: [],
+        payments: [],
+        schedules: [],
+        viewMode: 'list',
+        studentStatusFilter: 'ALL',
+        scheduleViewMode: 'calendar',
+        adminCalYear: new Date().getFullYear(),
+        adminCalMonth: new Date().getMonth(),
+        adminSelectedDateStr: new Date().toISOString().split('T')[0],
+        extraAttendanceStudentIds: [],
+        recapPage: 1,
+        ledgerPage: 1
+    };
+
+    window.currentDraft = null;
+
+    const formatIDR = (n) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n || 0);
+    const formatComma = (n) => new Intl.NumberFormat('en-US').format(n || 0);
+    const toYMD = (y, m0, d) => `${y}-${String(m0 + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const getStudentMap = () => new Map(state.students.map(s => [s.ID, s]));
+
+    function formatDateIndo(dateStr) {
+        try {
+            let d = new Date(dateStr + 'T00:00:00');
+            if (isNaN(d.getTime())) d = new Date(dateStr);
+            return isNaN(d.getTime()) ? dateStr : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+        } catch (e) { return dateStr; }
+    }
+
+    function formatMonthYearLabel(ym) {
+        if (!ym || !ym.includes('-')) return ym;
+        const [y, m] = ym.split('-');
+        return new Date(parseInt(y, 10), parseInt(m, 10) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    }
+
+    function extractYearMonth(dateStr) {
+        if (!dateStr) return '';
+        const s = String(dateStr).trim();
+        if (/^\d{4}-\d{2}/.test(s)) return s.substring(0, 7);
+        const d = new Date(s);
+        return isNaN(d.getTime()) ? '' : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function formatTimeClean(timeStr) {
+        if (!timeStr) return '';
+        const s = String(timeStr);
+        if (s.includes('T') && s.endsWith('Z')) {
+            const d = new Date(s);
+            if (!isNaN(d.getTime())) return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+        }
+        return s;
+    }
+
+    function showToast(msg) {
+        const toast = document.getElementById('toast');
+        document.getElementById('toast-message').innerText = msg;
+        toast.classList.remove('opacity-0', 'translate-y-4');
+        setTimeout(() => toast.classList.add('opacity-0', 'translate-y-4'), 3000);
+    }
+
+    async function fetchSheetData() {
+        const url = `${GAS_API_URL}?key=${encodeURIComponent(GAS_API_KEY)}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (data.status === 'error') throw new Error(data.message);
+        return data;
+    }
+
+    async function saveToDB(action, payload) {
+        const res = await fetch(GAS_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ key: GAS_API_KEY, action, payload })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (data.status === 'error') throw new Error(data.message);
+        return data;
+    }
+
+    function renderPagination(containerId, page, totalPages, totalItems, pageSize, prevFn, nextFn) {
+        const bar = document.getElementById(containerId);
+        if (!totalItems) { bar.innerHTML = ''; return; }
+        const start = (page - 1) * pageSize + 1;
+        const end = Math.min(page * pageSize, totalItems);
+        bar.innerHTML = `
+            <span>Showing <strong>${start}-${end}</strong> of <strong>${totalItems}</strong></span>
+            <div class="flex items-center gap-2">
+                <button onclick="${prevFn}" ${page <= 1 ? 'disabled' : ''} class="px-3 py-1 rounded border bg-white hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed font-medium"><i class="fas fa-chevron-left mr-1"></i> Prev</button>
+                <span class="font-semibold text-gray-700">Page ${page} of ${totalPages}</span>
+                <button onclick="${nextFn}" ${page >= totalPages ? 'disabled' : ''} class="px-3 py-1 rounded border bg-white hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed font-medium">Next <i class="fas fa-chevron-right ml-1"></i></button>
+            </div>`;
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        const now = new Date();
+        const today = now.toISOString().split('T')[0];
+        document.getElementById('att-picker-date').value = today;
+        document.getElementById('sch-date').value = today;
+        document.getElementById('recap-month-picker').value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+        try {
+            const data = await fetchSheetData();
+            state.students = data.students || [];
+            state.sessions = data.sessions || [];
+            state.payments = data.payments || [];
+            state.schedules = data.schedules || [];
+        } catch (err) {
+            const errBox = document.getElementById('login-error');
+            errBox.innerText = 'API connection error: ' + err.message;
+            errBox.classList.remove('hidden');
+        } finally {
+            document.getElementById('login-loading').classList.add('hidden');
+            document.getElementById('login-controls').classList.remove('hidden');
+        }
+    });
+
+    async function refreshFromSheet() {
+        const icon = document.getElementById('sync-icon');
+        icon.classList.add('fa-spin');
+        try {
+            const data = await fetchSheetData();
+            state.students = data.students || [];
+            state.sessions = data.sessions || [];
+            state.payments = data.payments || [];
+            state.schedules = data.schedules || [];
+            renderAllAdmin();
+            showToast('Synced with Google Sheets!');
+        } catch (err) {
+            showToast('Sync failed: ' + err.message);
+        } finally {
+            icon.classList.remove('fa-spin');
+        }
+    }
+
+    function showAdminError(msg) {
+        const box = document.getElementById('login-error');
+        box.innerText = msg;
+        box.classList.remove('hidden');
+    }
+
+    function authorizeAdmin() {
+        document.getElementById('login-error').classList.add('hidden');
+        document.getElementById('login-screen').classList.add('hidden');
+        document.getElementById('admin-app-content').classList.remove('hidden');
+        document.getElementById('admin-app-content').classList.add('flex');
+        renderAllAdmin();
+    }
+
+    function handleLogin(e) {
+        e.preventDefault();
+        const u = document.getElementById('login-username').value.trim();
+        const p = document.getElementById('login-password').value.trim();
+        const adminRow = state.students.find(s => (s.ID === 'ADMIN' || s.Status === 'Admin') && s.Username && s.Password);
+
+        if (adminRow) {
+            if (String(adminRow.Username).trim() === u && String(adminRow.Password).trim() === p) authorizeAdmin();
+            else showAdminError('Invalid tutor admin credentials.');
+        } else {
+            if (u === 'admin' && p === 'admin123') authorizeAdmin();
+            else showAdminError('Invalid tutor admin credentials.');
+        }
+    }
+
+    function logout() {
+        document.getElementById('login-password').value = '';
+        document.getElementById('admin-app-content').classList.add('hidden');
+        document.getElementById('login-screen').classList.remove('hidden');
+    }
+
+    function openAdminSettingsModal() {
+        const adminRow = state.students.find(s => s.ID === 'ADMIN' || s.Status === 'Admin');
+        document.getElementById('settings-admin-username').value = (adminRow && adminRow.Username) ? adminRow.Username : 'admin';
+        document.getElementById('settings-admin-password').value = '';
+        document.getElementById('settings-admin-password-confirm').value = '';
+        document.getElementById('settings-admin-error').classList.add('hidden');
+        document.getElementById('admin-settings-modal').classList.remove('hidden');
+    }
+
+    function closeAdminSettingsModal() {
+        document.getElementById('admin-settings-modal').classList.add('hidden');
+    }
+
+    async function saveAdminCredentials(e) {
+        e.preventDefault();
+        const username = document.getElementById('settings-admin-username').value.trim();
+        const password = document.getElementById('settings-admin-password').value.trim();
+        const confirmPw = document.getElementById('settings-admin-password-confirm').value.trim();
+        const errBox = document.getElementById('settings-admin-error');
+
+        if (!username || !password) {
+            errBox.innerText = 'Username and password cannot be empty.';
+            errBox.classList.remove('hidden');
+            return;
+        }
+        if (password !== confirmPw) {
+            errBox.innerText = 'Passwords do not match.';
+            errBox.classList.remove('hidden');
+            return;
+        }
+
+        const btn = document.getElementById('btn-save-admin-creds');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Saving...';
+
+        try {
+            await saveToDB('updateAdminCredentials', { username, password });
+            const adminIdx = state.students.findIndex(s => s.ID === 'ADMIN' || s.Status === 'Admin');
+            if (adminIdx !== -1) {
+                state.students[adminIdx].Username = username;
+                state.students[adminIdx].Password = password;
+            } else {
+                state.students.push({ ID: 'ADMIN', Name: 'Administrator', Status: 'Admin', Username: username, Password: password });
+            }
+            closeAdminSettingsModal();
+            showToast('Admin username & password updated!');
+        } catch (err) {
+            errBox.innerText = 'Failed to save credentials: ' + err.message;
+            errBox.classList.remove('hidden');
+        } finally {
+            btn.disabled = false;
+            btn.innerText = 'Save Credentials';
+        }
+    }
+
+    function switchTab(tab) {
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            btn.classList.remove('bg-indigo-800', 'text-white');
+            btn.classList.add('text-indigo-100');
+        });
+        const active = document.getElementById(`tab-${tab}`);
+        active.classList.remove('text-indigo-100');
+        active.classList.add('bg-indigo-800', 'text-white');
+
+        ['students', 'schedule', 'sessions', 'billing'].forEach(v => {
+            document.getElementById(`view-${v}`).classList.toggle('hidden', v !== tab);
+        });
+        renderAllAdmin();
+    }
+
+    function renderAllAdmin() {
+        populateStudentDropdowns();
+        renderStudents();
+        renderSchedules();
+        renderAttendanceChecklist();
+        renderSessions();
+        renderPendingPayments();
+        renderMonthlyRecap();
+        renderPayments();
+    }
+
+    const nonAdminStudents = () => state.students.filter(s => s.ID !== 'ADMIN' && s.Status !== 'Admin');
+    const activeOrHolidayStudents = () => nonAdminStudents().filter(s => (s.Status || 'Active') !== 'Inactive');
+
+    function populateStudentDropdowns() {
+        const activeList = activeOrHolidayStudents();
+        const optsActive = activeList.map(s => `<option value="${s.ID}">${s.Name} (${s.Class})${s.Status === 'On Holiday' ? ' [On Holiday]' : ''}</option>`).join('');
+        const optsAll = nonAdminStudents().map(s => `<option value="${s.ID}">${s.Name} (${s.Class})${s.Status && s.Status !== 'Active' ? ' [' + s.Status + ']' : ''}</option>`).join('');
+        document.getElementById('bill-student-id').innerHTML = optsAll;
+        document.getElementById('sch-student').innerHTML = optsActive;
+        document.getElementById('att-extra-student').innerHTML = `<option value="">+ Add unscheduled student...</option>` + optsActive;
+    }
+
+    function setStudentStatusFilter(status) {
+        state.studentStatusFilter = status;
+        ['ALL', 'Active', 'On Holiday', 'Inactive'].forEach(st => {
+            document.getElementById(`filter-stu-${st}`).className = st === status ? 'px-2.5 py-1 rounded bg-indigo-600 text-white' : 'px-2.5 py-1 rounded text-gray-600 hover:bg-gray-100';
+        });
+        renderStudents();
+    }
+
+    function toggleViewMode(mode) {
+        state.viewMode = mode;
+        document.getElementById('btn-view-list').className = mode === 'list' ? 'bg-indigo-100 text-indigo-700 px-3 py-1 rounded shadow-sm text-sm' : 'text-gray-500 hover:bg-gray-100 px-3 py-1 rounded text-sm';
+        document.getElementById('btn-view-card').className = mode === 'card' ? 'bg-indigo-100 text-indigo-700 px-3 py-1 rounded shadow-sm text-sm' : 'text-gray-500 hover:bg-gray-100 px-3 py-1 rounded text-sm';
+        renderStudents();
+    }
+
+    const statusBadgeClass = (st) => st === 'On Holiday' ? 'bg-amber-100 text-amber-800 border-amber-300' : (st === 'Inactive' ? 'bg-red-100 text-red-800 border-red-300' : 'bg-green-100 text-green-800 border-green-300');
+
+    async function quickChangeStudentStatus(id, status) {
+        try {
+            await saveToDB('updateStudentStatus', { id, status });
+            const stu = state.students.find(s => s.ID === id);
+            if (stu) stu.Status = status;
+            showToast(`Status updated to ${status}`);
+            renderAllAdmin();
+        } catch (err) { showToast('Failed to update status'); }
+    }
+
+    async function deleteStudent(id) {
+        const stu = state.students.find(s => s.ID === id);
+        if (!stu) return;
+        if (!confirm(`Delete student "${stu.Name}" (${stu.ID})? Their schedule slots will also be removed.`)) return;
+
+        try {
+            await saveToDB('deleteStudent', { id, deleteSchedules: true });
+            state.students = state.students.filter(s => s.ID !== id);
+            state.schedules = state.schedules.filter(s => s.StudentID !== id);
+            showToast(`Student "${stu.Name}" deleted.`);
+            renderAllAdmin();
+        } catch (err) {
+            showToast('Failed to delete student.');
+        }
+    }
+
+    function renderStudents() {
+        const container = document.getElementById('students-container');
+        let list = nonAdminStudents();
+        if (state.studentStatusFilter !== 'ALL') list = list.filter(s => (s.Status || 'Active') === state.studentStatusFilter);
+        if (!list.length) {
+            container.innerHTML = `<div class="text-center py-10 text-gray-500 bg-white rounded-lg border">No students found in this filter.</div>`;
+            return;
+        }
+
+        if (state.viewMode === 'list') {
+            container.innerHTML = `<div class="bg-white shadow-md rounded-xl overflow-hidden border border-gray-100"><div class="overflow-x-auto"><table class="min-w-full divide-y divide-gray-200"><thead class="bg-gray-50"><tr><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Class</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Billing</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Rate</th><th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Action</th></tr></thead><tbody class="bg-white divide-y divide-gray-200">` +
+                list.map(s => {
+                    const st = s.Status || 'Active';
+                    return `<tr class="hover:bg-gray-50 transition ${st === 'Inactive' ? 'opacity-60 bg-gray-50' : ''}">
+                        <td class="px-6 py-4 whitespace-nowrap"><div class="font-medium text-gray-900">${s.Name}</div><div class="text-xs text-gray-400">${s.ID}</div></td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${s.Class}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">${s.BillingType}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm"><select onchange="quickChangeStudentStatus('${s.ID}', this.value)" class="text-xs font-semibold px-2.5 py-1 rounded-full border outline-none cursor-pointer ${statusBadgeClass(st)}"><option value="Active" ${st==='Active'?'selected':''}>Active</option><option value="On Holiday" ${st==='On Holiday'?'selected':''}>On Holiday</option><option value="Inactive" ${st==='Inactive'?'selected':''}>Inactive</option></select></td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${formatIDR(s.RateAmount || s.HourlyRate)} / ${s.RatePer || 1}h</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
+                            <button onclick="openEditModal('${s.ID}')" class="text-indigo-600 hover:text-indigo-900"><i class="fas fa-edit"></i> Edit</button>
+                            <button onclick="deleteStudent('${s.ID}')" class="text-red-500 hover:text-red-700" title="Delete Student"><i class="fas fa-trash-alt"></i> Delete</button>
+                        </td>
+                    </tr>`;
+                }).join('') + `</tbody></table></div></div>`;
+        } else {
+            container.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">` + list.map(s => {
+                const st = s.Status || 'Active';
+                return `<div class="bg-white rounded-xl shadow-md border border-gray-100 p-5 ${st === 'Inactive' ? 'opacity-65' : ''}">
+                    <div class="flex justify-between items-start mb-3"><div><h3 class="text-lg font-bold text-gray-900">${s.Name}</h3><p class="text-xs text-gray-400">${s.ID} • ${s.Class}</p></div><select onchange="quickChangeStudentStatus('${s.ID}', this.value)" class="text-xs font-semibold px-2 py-1 rounded-full border outline-none ${statusBadgeClass(st)}"><option value="Active" ${st==='Active'?'selected':''}>Active</option><option value="On Holiday" ${st==='On Holiday'?'selected':''}>On Holiday</option><option value="Inactive" ${st==='Inactive'?'selected':''}>Inactive</option></select></div>
+                    <div class="space-y-1.5 text-sm"><div class="flex justify-between"><span class="text-gray-500">Billing:</span> <span class="font-medium">${s.BillingType}</span></div><div class="flex justify-between"><span class="text-gray-500">Rate:</span> <span class="font-medium">${formatIDR(s.RateAmount || s.HourlyRate)} / ${s.RatePer || 1}h</span></div></div>
+                    <div class="mt-4 pt-3 border-t flex justify-end gap-4">
+                        <button onclick="openEditModal('${s.ID}')" class="text-indigo-600 hover:text-indigo-800 text-sm font-medium"><i class="fas fa-edit"></i> Edit</button>
+                        <button onclick="deleteStudent('${s.ID}')" class="text-red-500 hover:text-red-700 text-sm font-medium"><i class="fas fa-trash-alt"></i> Delete</button>
+                    </div>
+                </div>`;
+            }).join('') + `</div>`;
+        }
+    }
+
+    async function addStudent(e) {
+        e.preventDefault();
+        const btn = e.target.querySelector('button');
+        btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+        const rAmt = parseFloat(document.getElementById('stu-rate').value);
+        const rPer = parseFloat(document.getElementById('stu-rate-per').value);
+        const payload = {
+            id: 'STU' + Math.floor(1000 + Math.random() * 9000),
+            name: document.getElementById('stu-name').value,
+            class: document.getElementById('stu-class').value,
+            billingType: document.getElementById('stu-billing').value,
+            rateAmount: rAmt, ratePer: rPer, hourlyRate: rAmt / rPer,
+            status: document.getElementById('stu-status').value
+        };
+        try {
+            await saveToDB('addStudent', payload);
+            state.students.push({ ID: payload.id, Name: payload.name, Class: payload.class, BillingType: payload.billingType, RateAmount: payload.rateAmount, RatePer: payload.ratePer, HourlyRate: payload.hourlyRate, Status: payload.status });
+            showToast('Student added!');
+            e.target.reset();
+            renderAllAdmin();
+        } catch (err) { showToast('Failed to add student.'); }
+        finally { btn.disabled = false; btn.innerHTML = '<i class="fas fa-plus mr-1"></i> Save'; }
+    }
+
+    function openEditModal(id) {
+        const s = state.students.find(stu => stu.ID === id);
+        if (!s) return;
+        document.getElementById('edit-stu-id').value = s.ID;
+        document.getElementById('edit-stu-name').value = s.Name;
+        document.getElementById('edit-stu-class').value = s.Class;
+        document.getElementById('edit-stu-billing').value = s.BillingType;
+        document.getElementById('edit-stu-status').value = s.Status || 'Active';
+        document.getElementById('edit-stu-rate').value = s.RateAmount || s.HourlyRate;
+        document.getElementById('edit-stu-rate-per').value = s.RatePer || 1;
+        document.getElementById('edit-student-modal').classList.remove('hidden');
+    }
+
+    function closeEditModal() { document.getElementById('edit-student-modal').classList.add('hidden'); }
+
+    async function saveEditStudent(e) {
+        e.preventDefault();
+        const id = document.getElementById('edit-stu-id').value;
+        const rAmt = parseFloat(document.getElementById('edit-stu-rate').value);
+        const rPer = parseFloat(document.getElementById('edit-stu-rate-per').value);
+        const payload = {
+            id, name: document.getElementById('edit-stu-name').value, class: document.getElementById('edit-stu-class').value,
+            billingType: document.getElementById('edit-stu-billing').value, status: document.getElementById('edit-stu-status').value,
+            rateAmount: rAmt, ratePer: rPer, hourlyRate: rAmt / rPer
+        };
+        try {
+            await saveToDB('editStudent', payload);
+            const idx = state.students.findIndex(s => s.ID === id);
+            if (idx !== -1) state.students[idx] = { ...state.students[idx], Name: payload.name, Class: payload.class, BillingType: payload.billingType, Status: payload.status, RateAmount: payload.rateAmount, RatePer: payload.ratePer, HourlyRate: payload.hourlyRate };
+            showToast('Student updated!');
+            closeEditModal();
+            renderAllAdmin();
+        } catch (err) { showToast('Update failed.'); }
+    }
+
+    function setScheduleViewMode(mode) {
+        state.scheduleViewMode = mode;
+        const isCal = mode === 'calendar';
+        document.getElementById('btn-sch-mode-calendar').className = `px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 ${isCal ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:bg-gray-100'}`;
+        document.getElementById('btn-sch-mode-grid').className = `px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 ${!isCal ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:bg-gray-100'}`;
+        document.getElementById('admin-schedule-calendar-wrapper').classList.toggle('hidden', !isCal);
+        document.getElementById('admin-schedule-grid-wrapper').classList.toggle('hidden', isCal);
+        if (isCal) { renderAdminCalendar(); renderAdminSelectedDayDetail(); }
+    }
+
+    function toggleScheduleTypeInput() {
+        const weekly = document.getElementById('sch-type').value === 'weekly';
+        document.getElementById('sch-day-wrapper').classList.toggle('hidden', !weekly);
+        document.getElementById('sch-date-wrapper').classList.toggle('hidden', weekly);
+    }
+
+    function getAdminSlotsForDate(dateStr) {
+        const stuMap = getStudentMap();
+        const weekday = WEEKDAYS[new Date(dateStr + 'T00:00:00').getDay()];
+        const slots = [];
+
+        state.schedules.forEach(s => {
+            const stu = stuMap.get(s.StudentID) || { Name: 'Unknown', Status: 'Active' };
+            const stuStatus = stu.Status || 'Active';
+            if (stuStatus === 'Inactive') return;
+            const status = s.ApprovalStatus || 'Approved';
+            const time = formatTimeClean(s.Time);
+
+            if (!s.Date && s.Day === weekday && status === 'Approved') {
+                slots.push({ scheduleId: s.ScheduleID, studentName: stu.Name, studentStatus: stuStatus, time, approvalStatus: 'Approved', type: 'Weekly Routine' });
+            }
+            if (s.Date === dateStr && (status === 'Approved' || status === 'Pending')) {
+                slots.push({ scheduleId: s.ScheduleID, studentName: stu.Name, studentStatus: stuStatus, time, approvalStatus: status, type: status === 'Pending' ? 'Student Request' : 'Extra / Specific Date' });
+            }
+        });
+        return slots.sort((a, b) => a.time.localeCompare(b.time));
+    }
+
+    function changeAdminCalendarMonth(delta) {
+        state.adminCalMonth += delta;
+        if (state.adminCalMonth > 11) { state.adminCalMonth = 0; state.adminCalYear++; }
+        else if (state.adminCalMonth < 0) { state.adminCalMonth = 11; state.adminCalYear--; }
+        renderAdminCalendar();
+    }
+
+    function resetAdminCalendarToday() {
+        const now = new Date();
+        state.adminCalYear = now.getFullYear();
+        state.adminCalMonth = now.getMonth();
+        selectAdminCalendarDate(now.toISOString().split('T')[0]);
+    }
+
+    function selectAdminCalendarDate(dateStr) {
+        state.adminSelectedDateStr = dateStr;
+        document.getElementById('sch-date').value = dateStr;
+        renderAdminCalendar();
+        renderAdminSelectedDayDetail();
+    }
+
+    function prefillExtraDateFromCalendar() {
+        document.getElementById('sch-type').value = 'extra';
+        toggleScheduleTypeInput();
+        document.getElementById('sch-date').value = state.adminSelectedDateStr;
+        document.getElementById('sch-time').focus();
+        showToast(`Ready to add extra session on ${formatDateIndo(state.adminSelectedDateStr)}`);
+    }
+
+    function renderAdminCalendar() {
+        document.getElementById('admin-cal-month-year').innerText = `${MONTHS[state.adminCalMonth]} ${state.adminCalYear}`;
+        const firstDayIdx = new Date(state.adminCalYear, state.adminCalMonth, 1).getDay();
+        const daysInMonth = new Date(state.adminCalYear, state.adminCalMonth + 1, 0).getDate();
+        const todayStr = new Date().toISOString().split('T')[0];
+
+        let html = Array(firstDayIdx).fill('<div class="min-h-[86px] sm:min-h-[100px] bg-gray-50/70 rounded-lg"></div>').join('');
+        for (let day = 1; day <= daysInMonth; day++) {
+            const dateStr = toYMD(state.adminCalYear, state.adminCalMonth, day);
+            const slots = getAdminSlotsForDate(dateStr);
+            const cellClass = dateStr === state.adminSelectedDateStr ? 'ring-2 ring-indigo-600 bg-indigo-50/40' : 'bg-white hover:bg-indigo-50/30';
+            const numClass = dateStr === todayStr ? 'bg-indigo-600 text-white w-6 h-6 rounded-full flex items-center justify-center font-bold' : 'text-gray-700 font-semibold';
+
+            const badges = slots.slice(0, 3).map(sl => {
+                if (sl.approvalStatus === 'Pending') return `<div class="text-[10px] leading-tight px-1.5 py-0.5 rounded bg-amber-400 text-amber-950 font-semibold truncate">${sl.time} ${sl.studentName}</div>`;
+                if (sl.studentStatus === 'On Holiday' && sl.type === 'Weekly Routine') return `<div class="text-[10px] leading-tight px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 truncate">${sl.time} ${sl.studentName}</div>`;
+                if (sl.type === 'Extra / Specific Date') return `<div class="text-[10px] leading-tight px-1.5 py-0.5 rounded bg-emerald-600 text-white font-medium truncate">${sl.time} ${sl.studentName}</div>`;
+                return `<div class="text-[10px] leading-tight px-1.5 py-0.5 rounded bg-indigo-600 text-white font-medium truncate">${sl.time} ${sl.studentName}</div>`;
+            }).join('') + (slots.length > 3 ? `<div class="text-[9px] text-gray-500 font-semibold pl-1">+${slots.length - 3} more</div>` : '');
+
+            html += `<button type="button" onclick="selectAdminCalendarDate('${dateStr}')" class="min-h-[86px] sm:min-h-[100px] p-1.5 rounded-lg text-left flex flex-col justify-between transition ${cellClass}">
+                <div class="flex justify-between items-center w-full mb-1"><span class="text-xs ${numClass}">${day}</span>${slots.length ? `<span class="text-[10px] text-gray-400 font-medium">${slots.length}</span>` : ''}</div>
+                <div class="space-y-0.5 w-full overflow-hidden">${badges}</div>
+            </button>`;
+        }
+        document.getElementById('admin-calendar-grid').innerHTML = html;
+    }
+
+    function renderAdminSelectedDayDetail() {
+        const d = new Date(state.adminSelectedDateStr + 'T00:00:00');
+        document.getElementById('admin-cal-detail-title').innerText = `Classes on ${WEEKDAYS[d.getDay()]}, ${formatDateIndo(state.adminSelectedDateStr)}`;
+        const slots = getAdminSlotsForDate(state.adminSelectedDateStr);
+        const container = document.getElementById('admin-cal-detail-slots');
+
+        if (!slots.length) {
+            container.innerHTML = `<p class="text-gray-500 italic col-span-full">No classes scheduled on this date.</p>`;
+            return;
+        }
+
+        container.innerHTML = slots.map(sl => {
+            const badge = sl.approvalStatus === 'Pending' ? `<span class="bg-amber-200 text-amber-900 text-[10px] px-2 py-0.5 rounded-full font-bold">Pending Request</span>`
+                : (sl.studentStatus === 'On Holiday' && sl.type === 'Weekly Routine') ? `<span class="bg-amber-100 text-amber-800 border border-amber-300 text-[10px] px-2 py-0.5 rounded-full font-semibold">On Holiday</span>`
+                : sl.type === 'Extra / Specific Date' ? `<span class="bg-emerald-100 text-emerald-800 text-[10px] px-2 py-0.5 rounded-full font-semibold">Extra Date</span>`
+                : `<span class="bg-indigo-100 text-indigo-800 text-[10px] px-2 py-0.5 rounded-full font-semibold">Weekly</span>`;
+            return `<div class="flex items-center justify-between bg-white px-3 py-2 rounded-lg border border-indigo-100 shadow-sm">
+                <div><div class="font-bold text-gray-900 text-sm">${sl.time} — ${sl.studentName}</div><div class="mt-0.5">${badge}</div></div>
+                <button type="button" onclick="deleteSchedule('${sl.scheduleId}')" class="text-red-400 hover:text-red-600 p-1.5"><i class="fas fa-trash-alt"></i></button>
+            </div>`;
+        }).join('');
+    }
+
+    function renderSchedules() {
+        const stuMap = getStudentMap();
+        const pendingReqs = state.schedules.filter(s => s.ApprovalStatus === 'Pending');
+        const pendingBox = document.getElementById('admin-pending-requests-box');
+        const badge = document.getElementById('nav-req-badge');
+
+        pendingBox.classList.toggle('hidden', !pendingReqs.length);
+        badge.classList.toggle('hidden', !pendingReqs.length);
+        if (pendingReqs.length) {
+            badge.innerText = pendingReqs.length;
+            document.getElementById('admin-pending-list').innerHTML = pendingReqs.map(req => {
+                const stu = stuMap.get(req.StudentID) || { Name: 'Unknown' };
+                return `<tr>
+                    <td class="px-4 py-3 text-sm font-bold text-gray-900">${stu.Name}</td>
+                    <td class="px-4 py-3 text-sm text-gray-700">${formatDateIndo(req.Date)}</td>
+                    <td class="px-4 py-3 text-sm font-semibold text-indigo-700">${formatTimeClean(req.Time)}</td>
+                    <td class="px-4 py-3 text-right space-x-2">
+                        <button onclick="handleScheduleApproval('${req.ScheduleID}', 'Approved')" class="bg-green-600 hover:bg-green-700 text-white text-xs px-3 py-1.5 rounded font-medium">Approve</button>
+                        <button onclick="handleScheduleApproval('${req.ScheduleID}', 'Rejected')" class="bg-red-100 hover:bg-red-200 text-red-700 text-xs px-3 py-1.5 rounded font-medium">Reject</button>
+                    </td>
+                </tr>`;
+            }).join('');
+        }
+
+        renderAdminCalendar();
+        renderAdminSelectedDayDetail();
+
+        const approvedDates = state.schedules
+            .filter(s => s.Date && (s.ApprovalStatus || 'Approved') === 'Approved' && (stuMap.get(s.StudentID)?.Status || 'Active') !== 'Inactive')
+            .sort((a, b) => new Date(a.Date) - new Date(b.Date));
+
+        document.getElementById('admin-approved-dates-list').innerHTML = approvedDates.length
+            ? approvedDates.map(ev => {
+                const stu = stuMap.get(ev.StudentID) || { Name: 'Unknown' };
+                return `<div class="flex justify-between items-center bg-indigo-50/60 border border-indigo-100 p-3 rounded-lg">
+                    <div><p class="font-bold text-sm text-gray-900">${stu.Name}</p><p class="text-xs text-indigo-700">${formatDateIndo(ev.Date)} • ${formatTimeClean(ev.Time)}</p></div>
+                    <button onclick="deleteSchedule('${ev.ScheduleID}')" class="text-red-400 hover:text-red-600"><i class="fas fa-trash-alt text-xs"></i></button>
+                </div>`;
+            }).join('')
+            : `<p class="text-sm text-gray-400 italic col-span-full">No specific / extra date bookings yet.</p>`;
+
+        document.getElementById('schedule-grid').innerHTML = GRID_DAYS.map(day => {
+            const events = state.schedules
+                .filter(s => s.Day === day && !s.Date && (s.ApprovalStatus || 'Approved') === 'Approved' && (stuMap.get(s.StudentID)?.Status || 'Active') !== 'Inactive')
+                .sort((a, b) => formatTimeClean(a.Time).localeCompare(formatTimeClean(b.Time)));
+
+            const body = events.length ? events.map(ev => {
+                const stu = stuMap.get(ev.StudentID) || { Name: 'Unknown', Status: 'Active' };
+                const holiday = stu.Status === 'On Holiday';
+                return `<div class="flex justify-between items-center ${holiday ? 'bg-amber-50 border border-amber-200' : 'bg-gray-50'} p-2 rounded text-sm">
+                    <div class="flex flex-col"><span class="font-bold text-gray-900">${formatTimeClean(ev.Time)}${holiday ? '<span class="text-[10px] bg-amber-200 text-amber-900 px-1.5 rounded font-semibold ml-1">Holiday</span>' : ''}</span><span class="text-xs text-gray-600">${stu.Name}</span></div>
+                    <button onclick="deleteSchedule('${ev.ScheduleID}')" class="text-red-400 hover:text-red-600"><i class="fas fa-trash-alt text-xs"></i></button>
+                </div>`;
+            }).join('') : `<p class="text-xs text-center text-gray-400 italic py-2">No routine classes</p>`;
+
+            return `<div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden"><div class="bg-indigo-50 font-bold text-center py-2 text-indigo-900 border-b">${day}</div><div class="p-3 space-y-2">${body}</div></div>`;
+        }).join('');
+    }
+
+    async function handleScheduleApproval(id, status) {
+        try {
+            await saveToDB('updateScheduleStatus', { id, status });
+            if (status === 'Rejected') { state.schedules = state.schedules.filter(s => s.ScheduleID !== id); showToast('Request rejected & removed'); }
+            else { const item = state.schedules.find(s => s.ScheduleID === id); if (item) item.ApprovalStatus = 'Approved'; showToast('Schedule approved!'); }
+            renderSchedules();
+        } catch (err) { showToast('Action failed'); }
+    }
+
+    async function addSchedule(e) {
+        e.preventDefault();
+        const isWeekly = document.getElementById('sch-type').value === 'weekly';
+        const studentId = document.getElementById('sch-student').value;
+        const time = document.getElementById('sch-time').value;
+        const date = isWeekly ? '' : document.getElementById('sch-date').value;
+        if (!isWeekly && !date) return alert('Please select a specific date.');
+        const day = isWeekly ? document.getElementById('sch-day').value : WEEKDAYS[new Date(date + 'T00:00:00').getDay()];
+        const payload = { scheduleId: (isWeekly ? 'SCH' : 'EXT') + Date.now(), studentId, day, time, date, approvalStatus: 'Approved' };
+
+        try {
+            await saveToDB('addSchedule', payload);
+            state.schedules.push({ ScheduleID: payload.scheduleId, StudentID: payload.studentId, Day: payload.day, Time: payload.time, Date: payload.date, ApprovalStatus: 'Approved' });
+            showToast(isWeekly ? 'Weekly schedule added!' : 'Extra date schedule added!');
+            if (date) {
+                const d = new Date(date + 'T00:00:00');
+                state.adminCalYear = d.getFullYear(); state.adminCalMonth = d.getMonth(); state.adminSelectedDateStr = date;
+            }
+            renderSchedules();
+        } catch (err) { showToast('Error adding schedule'); }
+    }
+
+    async function deleteSchedule(id) {
+        if (!confirm('Remove this schedule?')) return;
+        try {
+            await saveToDB('deleteSchedule', { id });
+            state.schedules = state.schedules.filter(s => s.ScheduleID !== id);
+            renderSchedules();
+            showToast('Schedule removed');
+        } catch (err) { showToast('Error removing'); }
+    }
+
+    function addStudentToAttendanceChecklist() {
+        const stuId = document.getElementById('att-extra-student').value;
+        if (stuId && !state.extraAttendanceStudentIds.includes(stuId)) state.extraAttendanceStudentIds.push(stuId);
+        document.getElementById('att-extra-student').value = '';
+        renderAttendanceChecklist();
+    }
+
+    function renderAttendanceChecklist() {
+        const dateVal = document.getElementById('att-picker-date').value;
+        if (!dateVal) return;
+        const dayName = WEEKDAYS[new Date(dateVal + 'T00:00:00').getDay()];
+        document.getElementById('att-day-label').innerText = dayName;
+
+        const stuMap = getStudentMap();
+        const items = [];
+        const seen = new Set();
+
+        state.schedules.forEach(s => {
+            if ((s.ApprovalStatus || 'Approved') !== 'Approved') return;
+            const stu = stuMap.get(s.StudentID);
+            const st = stu?.Status || 'Active';
+            if (!stu || st === 'Inactive' || (st === 'On Holiday' && !s.Date)) return;
+            if ((!s.Date && s.Day === dayName) || s.Date === dateVal) {
+                items.push({ studentId: s.StudentID, time: formatTimeClean(s.Time), typeLabel: s.Date ? 'Extra / Request' : 'Weekly Routine' });
+                seen.add(s.StudentID);
+            }
+        });
+
+        state.extraAttendanceStudentIds.forEach(id => {
+            if (!seen.has(id)) { items.push({ studentId: id, time: '-', typeLabel: 'Manual Add' }); seen.add(id); }
+        });
+
+        const tbody = document.getElementById('att-checklist-body');
+        if (!items.length) {
+            tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-8 text-center text-sm text-gray-400">No active scheduled students for ${dayName}, ${formatDateIndo(dateVal)}.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = items.map(item => {
+            const stu = stuMap.get(item.studentId);
+            if (!stu) return '';
+            const logged = state.sessions.find(ses => ses.StudentID === stu.ID && ses.Date === dateVal);
+            const dur = String(stu.RatePer || '1');
+            return `<tr class="hover:bg-gray-50 ${logged ? 'bg-green-50/40' : ''}">
+                <td class="px-4 py-3"><input type="checkbox" class="att-row-check w-5 h-5 text-indigo-600 rounded border-gray-300" data-student-id="${stu.ID}" ${logged ? '' : 'checked'}></td>
+                <td class="px-4 py-3"><div class="font-bold text-gray-900">${stu.Name}</div><div class="text-xs text-gray-500">${stu.Class} ${logged ? `<span class="text-green-600 font-semibold ml-1">✓ Already Logged (${logged.Attendance} - ${logged.Hours}h)</span>` : ''}</div></td>
+                <td class="px-4 py-3 text-sm text-gray-600"><span class="font-medium text-gray-900">${item.time}</span><span class="block text-xs text-gray-400">${item.typeLabel}</span></td>
+                <td class="px-4 py-3"><select class="att-row-status border border-gray-300 rounded-lg p-1.5 text-sm font-medium bg-white" data-student-id="${stu.ID}"><option value="Present" selected>Present (Hadir)</option><option value="Absent">Absent (Izin/Alpha)</option></select></td>
+                <td class="px-4 py-3"><select class="att-row-hours border border-gray-300 rounded-lg p-1.5 text-sm bg-white" data-student-id="${stu.ID}">${['0.5','1','1.5','2','2.5','3'].map(v => `<option value="${v}" ${dur===v?'selected':''}>${v} ${v==='1'?'Hr':'Hrs'}</option>`).join('')}</select></td>
+            </tr>`;
+        }).join('');
+    }
+
+    async function saveDailyAttendance() {
+        const dateVal = document.getElementById('att-picker-date').value;
+        const checked = [...document.querySelectorAll('.att-row-check:checked')];
+        if (!dateVal || !checked.length) return alert('Please tick at least one student to record attendance.');
+
+        const btn = document.getElementById('btn-save-att');
+        btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Saving...';
+
+        const records = checked.map((cb, i) => {
+            const stuId = cb.getAttribute('data-student-id');
+            return {
+                sessionId: 'SES' + (Date.now() + i),
+                studentId: stuId,
+                date: dateVal,
+                hours: parseFloat(document.querySelector(`.att-row-hours[data-student-id="${stuId}"]`).value),
+                attendance: document.querySelector(`.att-row-status[data-student-id="${stuId}"]`).value
+            };
+        });
+
+        try {
+            await saveToDB('addBulkSessions', records);
+            records.forEach(r => state.sessions.push({ SessionID: r.sessionId, StudentID: r.studentId, Date: r.date, Hours: r.hours, Attendance: r.attendance }));
+            state.extraAttendanceStudentIds = [];
+            showToast(`${records.length} attendance record(s) saved!`);
+            renderAttendanceChecklist(); renderSessions(); renderMonthlyRecap();
+        } catch (err) {
+            showToast('Failed to save attendance.');
+        } finally {
+            btn.disabled = false; btn.innerHTML = '<i class="fas fa-check-double mr-2"></i> Save Selected Attendance';
+        }
+    }
+
+    function renderSessions() {
+        const stuMap = getStudentMap();
+        const sorted = [...state.sessions].sort((a, b) => new Date(b.Date) - new Date(a.Date));
+        document.getElementById('sessions-list').innerHTML = sorted.length
+            ? sorted.map(s => {
+                const stu = stuMap.get(s.StudentID) || { Name: 'Unknown' };
+                const cls = s.Attendance === 'Present' ? 'text-green-600 bg-green-50' : 'text-red-600 bg-red-50';
+                return `<tr class="hover:bg-gray-50"><td class="px-6 py-3 whitespace-nowrap text-sm text-gray-900">${formatDateIndo(s.Date)}</td><td class="px-6 py-3 whitespace-nowrap text-sm font-medium text-indigo-600">${stu.Name}</td><td class="px-6 py-3 whitespace-nowrap text-sm text-gray-900">${s.Hours} hrs</td><td class="px-6 py-3 whitespace-nowrap text-sm"><span class="px-2 py-1 rounded text-xs font-semibold ${cls}">${s.Attendance}</span></td></tr>`;
+            }).join('')
+            : `<tr><td colspan="4" class="px-6 py-4 text-center text-sm text-gray-500">No sessions logged yet.</td></tr>`;
+    }
+
+    function renderPendingPayments() {
+        const stuMap = getStudentMap();
+        const pending = state.payments.filter(p => (p.Status || 'Approved') === 'Pending');
+        document.getElementById('admin-pending-payments-box').classList.toggle('hidden', !pending.length);
+        const badge = document.getElementById('nav-pay-badge');
+        badge.classList.toggle('hidden', !pending.length);
+        if (!pending.length) return;
+
+        badge.innerText = pending.length;
+        document.getElementById('admin-pending-payments-list').innerHTML = pending.map(p => {
+            const stu = stuMap.get(p.StudentID) || { Name: 'Unknown' };
+            return `<tr>
+                <td class="px-4 py-3 text-gray-600">${formatDateIndo(p.DatePaid)}</td>
+                <td class="px-4 py-3 font-bold text-gray-900">${stu.Name}</td>
+                <td class="px-4 py-3 text-gray-700">${(p.BillingPeriod || '').split('|')[0].trim()}</td>
+                <td class="px-4 py-3 font-medium text-indigo-700">${p.TotalHours} hrs</td>
+                <td class="px-4 py-3 font-bold text-green-600">${formatIDR(p.TotalAmount)}</td>
+                <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap"><button onclick="handlePaymentApproval('${p.PaymentID}', 'Approved')" class="bg-green-600 hover:bg-green-700 text-white text-xs px-3 py-1.5 rounded font-semibold shadow-sm">Approve</button><button onclick="handlePaymentApproval('${p.PaymentID}', 'Rejected')" class="bg-red-100 hover:bg-red-200 text-red-700 text-xs px-3 py-1.5 rounded font-semibold">Reject</button></td>
+            </tr>`;
+        }).join('');
+    }
+
+    async function handlePaymentApproval(id, status) {
+        try {
+            await saveToDB('updatePaymentStatus', { id, status });
+            if (status === 'Rejected') { state.payments = state.payments.filter(p => p.PaymentID !== id); showToast('Payment request rejected & removed'); }
+            else { const p = state.payments.find(x => x.PaymentID === id); if (p) p.Status = 'Approved'; showToast('Payment approved & receipt unlocked!'); }
+            renderPendingPayments(); renderPayments(); renderMonthlyRecap();
+        } catch (err) { showToast('Failed to update payment status'); }
+    }
+
+    function selectRecapMonth(ym) { document.getElementById('recap-month-picker').value = ym; renderMonthlyRecap(); }
+    function changeRecapPage(delta) { state.recapPage += delta; renderMonthlyRecap(); }
+
+    function renderMonthlyRecap() {
+        const stuMap = getStudentMap();
+        const selectedYM = document.getElementById('recap-month-picker').value;
+        const map = {};
+
+        const ensureRow = (ym) => map[ym] || (map[ym] = { ym, sessionCount: 0, totalHours: 0, earnedFee: 0, collectedPaid: 0, paymentCount: 0 });
+
+        state.sessions.forEach(s => {
+            if (s.Attendance !== 'Present') return;
+            const ym = extractYearMonth(s.Date);
+            if (!ym) return;
+            const row = ensureRow(ym);
+            const hrs = parseFloat(s.Hours || 0);
+            const rate = parseFloat(stuMap.get(s.StudentID)?.HourlyRate || 0);
+            row.sessionCount += 1; row.totalHours += hrs; row.earnedFee += hrs * rate;
+        });
+
+        state.payments.forEach(p => {
+            if ((p.Status || 'Approved') !== 'Approved') return;
+            const ym = extractYearMonth(p.DatePaid);
+            if (!ym) return;
+            const row = ensureRow(ym);
+            row.collectedPaid += parseFloat(p.TotalAmount || 0); row.paymentCount += 1;
+        });
+
+        const cur = map[selectedYM] || { sessionCount: 0, totalHours: 0, earnedFee: 0, collectedPaid: 0, paymentCount: 0 };
+        const label = selectedYM ? formatMonthYearLabel(selectedYM) : 'Selected Month';
+        document.getElementById('recap-card-label-hrs').innerText = `Teaching Hours (${label})`;
+        document.getElementById('recap-stat-hours').innerText = `${cur.totalHours.toFixed(1)} hrs`;
+        document.getElementById('recap-stat-sessions').innerText = `${cur.sessionCount} present session(s)`;
+        document.getElementById('recap-card-label-earned').innerText = `Earned Fee (${label})`;
+        document.getElementById('recap-stat-earned').innerText = formatIDR(cur.earnedFee);
+        document.getElementById('recap-card-label-paid').innerText = `Collected (${label})`;
+        document.getElementById('recap-stat-paid').innerText = formatIDR(cur.collectedPaid);
+        document.getElementById('recap-stat-paycount').innerText = `${cur.paymentCount} approved payment(s)`;
+
+        const sorted = Object.values(map).sort((a, b) => b.ym.localeCompare(a.ym));
+        const tbody = document.getElementById('monthly-recap-table-body');
+        if (!sorted.length) {
+            tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-6 text-center text-sm text-gray-400">No sessions or payments recorded yet.</td></tr>`;
+            document.getElementById('recap-pagination-bar').innerHTML = '';
+            return;
+        }
+
+        const totalPages = Math.max(1, Math.ceil(sorted.length / RECAP_PAGE_SIZE));
+        state.recapPage = Math.min(Math.max(1, state.recapPage), totalPages);
+        const start = (state.recapPage - 1) * RECAP_PAGE_SIZE;
+
+        tbody.innerHTML = sorted.slice(start, start + RECAP_PAGE_SIZE).map(row => {
+            const active = row.ym === selectedYM;
+            return `<tr onclick="selectRecapMonth('${row.ym}')" class="cursor-pointer transition ${active ? 'bg-indigo-50/80 font-semibold' : 'hover:bg-gray-50'}">
+                <td class="px-6 py-3 whitespace-nowrap text-gray-900">${formatMonthYearLabel(row.ym)}${active ? '<span class="ml-2 text-[10px] bg-indigo-600 text-white px-2 py-0.5 rounded-full">Selected</span>' : ''}</td>
+                <td class="px-6 py-3 whitespace-nowrap text-gray-600">${row.sessionCount} sessions</td>
+                <td class="px-6 py-3 whitespace-nowrap font-bold text-indigo-700">${row.totalHours.toFixed(1)} hrs</td>
+                <td class="px-6 py-3 whitespace-nowrap font-bold text-emerald-600">${formatIDR(row.earnedFee)}</td>
+                <td class="px-6 py-3 whitespace-nowrap text-right font-semibold text-blue-600">${formatIDR(row.collectedPaid)}</td>
+            </tr>`;
+        }).join('');
+
+        renderPagination('recap-pagination-bar', state.recapPage, totalPages, sorted.length, RECAP_PAGE_SIZE, 'changeRecapPage(-1)', 'changeRecapPage(1)');
+    }
+
+    function getUnbilledSessions(studentId) {
+        const present = state.sessions.filter(s => s.StudentID === studentId && s.Attendance === 'Present').sort((a, b) => new Date(a.Date) - new Date(b.Date));
+        let paidHours = state.payments.filter(p => p.StudentID === studentId && (p.Status || 'Approved') === 'Approved').reduce((sum, p) => sum + parseFloat(p.TotalHours || 0), 0);
+        const unbilled = [];
+        for (const s of present) {
+            const h = parseFloat(s.Hours || 0);
+            if (paidHours >= h) { paidHours -= h; }
+            else if (paidHours > 0) { unbilled.push({ date: s.Date, hours: h - paidHours }); paidHours = 0; }
+            else { unbilled.push({ date: s.Date, hours: h }); }
+        }
+        return unbilled;
+    }
+
+    function calculateBill() {
+        const studentId = document.getElementById('bill-student-id').value;
+        const student = getStudentMap().get(studentId);
+        if (!student) return;
+        const rate = parseFloat(student.HourlyRate || 0);
+        const details = getUnbilledSessions(studentId).map(s => ({ date: formatDateIndo(s.date), hours: s.hours, fee: s.hours * rate }));
+        const hours = details.reduce((sum, d) => sum + d.hours, 0);
+        const total = details.reduce((sum, d) => sum + d.fee, 0);
+        const period = document.getElementById('bill-period').value || 'Standard Billing';
+
+        document.getElementById('draft-hours').innerText = hours.toFixed(1);
+        document.getElementById('draft-dates').innerText = details.map(d => d.date).join(', ') || 'No new dates';
+        document.getElementById('draft-rate').innerText = formatIDR(rate);
+        document.getElementById('draft-total').innerText = formatIDR(total);
+        document.getElementById('wa-message-preview').value = `*Tutorial Management Invoice*\n\n*Student:* ${student.Name}\n*Period:* ${period}\n\n*Meeting Details:*\n` + details.map(d => `${d.date} (${d.hours} hrs) = ${formatIDR(d.fee)}`).join('\n') + `\n----------------------\n*Total Due: ${formatIDR(total)}*\n\nPlease process the payment at your earliest convenience. Thank you!`;
+        document.getElementById('draft-bill-box').classList.remove('hidden');
+        window.currentDraft = { studentId, hours, rate, total, details };
+    }
+
+    function sendInvoiceWA() {
+        if (window.currentDraft?.hours > 0) window.open(`https://wa.me/?text=${encodeURIComponent(document.getElementById('wa-message-preview').value)}`, '_blank');
+    }
+
+    async function processPayment() {
+        if (!window.currentDraft || window.currentDraft.hours <= 0) return;
+        let period = document.getElementById('bill-period').value || 'Standard Billing';
+        if (window.currentDraft.details.length) period += ' | ' + window.currentDraft.details.map(d => `${d.date}=${d.hours}=${d.fee}`).join('|');
+        const payload = { paymentId: 'PAY' + Date.now(), studentId: window.currentDraft.studentId, billingPeriod: period, totalHours: window.currentDraft.hours, hourlyRate: window.currentDraft.rate, totalAmount: window.currentDraft.total, datePaid: new Date().toISOString().split('T')[0], status: 'Approved' };
+        try {
+            await saveToDB('addPayment', payload);
+            state.payments.push({ PaymentID: payload.paymentId, StudentID: payload.studentId, BillingPeriod: payload.billingPeriod, TotalHours: payload.totalHours, HourlyRate: payload.hourlyRate, TotalAmount: payload.totalAmount, DatePaid: payload.datePaid, Status: 'Approved' });
+            showToast('Marked as Paid!');
+            document.getElementById('bill-period').value = '';
+            document.getElementById('draft-bill-box').classList.add('hidden');
+            state.ledgerPage = 1;
+            renderPayments(); renderMonthlyRecap();
+        } catch (err) { showToast('Failed to process'); }
+    }
+
+    function changeLedgerPage(delta) { state.ledgerPage += delta; renderPayments(); }
+
+    function renderPayments() {
+        const stuMap = getStudentMap();
+        const approved = state.payments.filter(p => (p.Status || 'Approved') === 'Approved').sort((a, b) => new Date(b.DatePaid) - new Date(a.DatePaid));
+        const tbody = document.getElementById('payments-list');
+        if (!approved.length) {
+            tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-6 text-center text-sm text-gray-500">No approved payments recorded yet.</td></tr>`;
+            document.getElementById('ledger-pagination-bar').innerHTML = '';
+            return;
+        }
+
+        const totalPages = Math.max(1, Math.ceil(approved.length / LEDGER_PAGE_SIZE));
+        state.ledgerPage = Math.min(Math.max(1, state.ledgerPage), totalPages);
+        const start = (state.ledgerPage - 1) * LEDGER_PAGE_SIZE;
+
+        tbody.innerHTML = approved.slice(start, start + LEDGER_PAGE_SIZE).map(p => {
+            const stu = stuMap.get(p.StudentID) || { Name: 'Unknown' };
+            const d = new Date(p.DatePaid);
+            const dateLabel = isNaN(d.getTime()) ? p.DatePaid : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+            const safePayload = JSON.stringify(p).replace(/'/g, '&#39;');
+            return `<tr class="hover:bg-gray-50">
+                <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-500">${dateLabel}</td>
+                <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">${stu.Name}</td>
+                <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-500">${(p.BillingPeriod || '').split('|')[0].trim()}</td>
+                <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-green-600">${formatIDR(p.TotalAmount)}</td>
+                <td class="px-4 py-3 whitespace-nowrap text-right text-sm"><button onclick='triggerPrintReceipt(${safePayload})' class="text-gray-600 hover:text-gray-900 bg-gray-100 border border-gray-200 px-2 py-1 rounded mr-1 transition" title="Print"><i class="fas fa-print"></i></button><button onclick='generateReceiptImage(${safePayload})' class="text-white hover:bg-indigo-600 bg-indigo-500 shadow-sm px-2 py-1 rounded transition" title="Generate Image"><i class="fas fa-image mr-1"></i> Img</button></td>
+            </tr>`;
+        }).join('');
+
+        renderPagination('ledger-pagination-bar', state.ledgerPage, totalPages, approved.length, LEDGER_PAGE_SIZE, 'changeLedgerPage(-1)', 'changeLedgerPage(1)');
+    }
+
+    function populateReceiptDOM(p, student) {
+        const d = new Date(p.DatePaid);
+        document.getElementById('receipt-name').innerText = student.Name;
+        document.getElementById('receipt-class').innerText = student.Class;
+        document.getElementById('receipt-date').innerText = isNaN(d.getTime()) ? p.DatePaid : d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+        document.getElementById('receipt-id').innerText = p.PaymentID;
+        const tbody = document.getElementById('receipt-table-body');
+        tbody.innerHTML = '';
+        const raw = p.BillingPeriod || '';
+        if (raw.includes('|')) {
+            const parts = raw.split('|');
+            document.getElementById('receipt-period-title').innerText = parts.shift().trim();
+            parts.forEach(part => {
+                const sp = part.split('=');
+                if (sp.length === 3) tbody.innerHTML += `<tr><td class="py-2 px-4 border border-gray-300 text-left text-gray-900 font-medium">${sp[0].trim()}</td><td class="py-2 px-4 border border-gray-300 text-center text-gray-900">${sp[1].trim()} hrs</td><td class="py-2 px-4 border border-gray-300 text-right text-gray-900">${formatComma(parseFloat(sp[2]))}</td></tr>`;
+                else if (sp.length === 2) tbody.innerHTML += `<tr><td class="py-2 px-4 border border-gray-300 text-left text-gray-900 font-medium">${sp[0].trim()}</td><td class="py-2 px-4 border border-gray-300 text-center text-gray-900">-</td><td class="py-2 px-4 border border-gray-300 text-right text-gray-900">${formatComma(parseFloat(sp[1]))}</td></tr>`;
+            });
+        } else {
+            document.getElementById('receipt-period-title').innerText = 'Session Payment';
+            tbody.innerHTML = `<tr><td class="py-2 px-4 border border-gray-300 text-left text-gray-900 font-medium">${raw}</td><td class="py-2 px-4 border border-gray-300 text-center text-gray-900">-</td><td class="py-2 px-4 border border-gray-300 text-right text-gray-900">${formatComma(p.TotalAmount)}</td></tr>`;
+        }
+        document.getElementById('receipt-total-table').innerText = formatComma(p.TotalAmount);
+    }
+
+    async function generateReceiptImage(p) {
+        showToast('Generating receipt image...');
+        populateReceiptDOM(p, getStudentMap().get(p.StudentID) || { Name: 'Unknown', Class: 'Unknown' });
+        const area = document.getElementById('print-area');
+        area.style.cssText = 'display:block;position:fixed;top:-9999px;left:-9999px;';
+        await new Promise(r => setTimeout(r, 80));
+        try {
+            const canvas = await html2canvas(area, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
+            document.getElementById('generated-receipt-img').src = canvas.toDataURL('image/png');
+            document.getElementById('image-modal').classList.remove('hidden');
+        } catch (err) { showToast('Failed to generate image.'); }
+        finally { area.style.cssText = ''; }
+    }
+
+    function closeImageModal() { document.getElementById('image-modal').classList.add('hidden'); document.getElementById('generated-receipt-img').src = ''; }
+
+    function triggerPrintReceipt(p) {
+        populateReceiptDOM(p, getStudentMap().get(p.StudentID) || { Name: 'Unknown', Class: 'Unknown' });
+        const area = document.getElementById('print-area');
+        area.style.display = 'block';
+        setTimeout(() => { window.print(); area.style.display = ''; }, 80);
+    }
+</script>
+</body>
+</html>
