@@ -942,15 +942,24 @@
     const statusBadgeClass = (st) => st === 'On Holiday' ? 'bg-amber-100 text-amber-800 border-amber-300' : (st === 'Inactive' ? 'bg-red-100 text-red-800 border-red-300' : 'bg-green-100 text-green-800 border-green-300');
 
     async function quickChangeStudentStatus(id, status) {
+        const stu = state.students.find(s => s.ID === id);
+        const prevStatus = stu ? (stu.Status || 'Active') : 'Active';
         try {
-            await saveToDB('updateStudentStatus', { id, status });
-            const stu = state.students.find(s => s.ID === id);
-            if (stu) stu.Status = status;
-            showToast(`Status updated to ${status}`);
-            renderAllAdmin();
-        } catch (err) { showToast('Failed to update status'); }
+            const res = await saveToDB('updateStudentStatus', { id, status });
+            if (res && res.status === 'success') {
+                if (stu) stu.Status = status;
+                showToast(`Status updated to ${status}`);
+                renderAllAdmin();
+            } else {
+                showToast('Failed: ' + (res?.message || 'Could not update status'));
+                renderStudents();
+            }
+        } catch (err) {
+            if (stu) stu.Status = prevStatus;
+            showToast('Failed to update status: ' + err.message);
+            renderStudents();
+        }
     }
-
     async function deleteStudent(id) {
         const stu = state.students.find(s => s.ID === id);
         if (!stu) return;
