@@ -365,12 +365,16 @@
       };
       const m0 = ym(0), m1 = ym(-1), m2 = ym(-2), m3 = ym(-3);
       return {
+        tutors: [
+          { TutorID: 'OWNER', Name: 'Arga D. Pratama', Username: 'admin', Role: 'Owner', Phone: '+62 822-1313-8912', Email: 'arga8193@gmail.com', Status: 'Active' },
+          { TutorID: 'TUT201', Name: 'Siti Rahma', Username: 'siti', Role: 'Tutor', Phone: '+62 813-9988-7766', Email: 'siti.tutor@example.com', Status: 'Active' }
+        ],
         students: [
-          { ID: 'STU1001', Name: 'Alex Pratama', Class: 'Grade 9', BillingType: 'Monthly', RateAmount: 150000, RatePer: 1.5, HourlyRate: 100000, Status: 'Active' },
-          { ID: 'STU1002', Name: 'Nadia Kusuma', Class: 'Grade 11', BillingType: 'Monthly', RateAmount: 180000, RatePer: 1.5, HourlyRate: 120000, Status: 'Active' },
-          { ID: 'STU1003', Name: 'Bima Santoso', Class: 'Grade 6', BillingType: 'Daily', RateAmount: 90000, RatePer: 1, HourlyRate: 90000, Status: 'Active' },
-          { ID: 'STU1004', Name: 'Clara Wijaya', Class: 'Grade 12', BillingType: 'Monthly', RateAmount: 200000, RatePer: 2, HourlyRate: 100000, Status: 'On Holiday' },
-          { ID: 'STU1005', Name: 'Rafa Mahendra', Class: 'Grade 8', BillingType: 'Monthly', RateAmount: 120000, RatePer: 1.5, HourlyRate: 80000, Status: 'Inactive' }
+          { ID: 'STU1001', Name: 'Alex Pratama', Class: 'Grade 9', BillingType: 'Monthly', RateAmount: 150000, RatePer: 1.5, HourlyRate: 100000, Status: 'Active', TutorID: 'OWNER' },
+          { ID: 'STU1002', Name: 'Nadia Kusuma', Class: 'Grade 11', BillingType: 'Monthly', RateAmount: 180000, RatePer: 1.5, HourlyRate: 120000, Status: 'Active', TutorID: 'OWNER' },
+          { ID: 'STU1003', Name: 'Bima Santoso', Class: 'Grade 6', BillingType: 'Daily', RateAmount: 90000, RatePer: 1, HourlyRate: 90000, Status: 'Active', TutorID: 'TUT201' },
+          { ID: 'STU1004', Name: 'Clara Wijaya', Class: 'Grade 12', BillingType: 'Monthly', RateAmount: 200000, RatePer: 2, HourlyRate: 100000, Status: 'On Holiday', TutorID: 'TUT201' },
+          { ID: 'STU1005', Name: 'Rafa Mahendra', Class: 'Grade 8', BillingType: 'Monthly', RateAmount: 120000, RatePer: 1.5, HourlyRate: 80000, Status: 'Inactive', TutorID: 'OWNER' }
         ],
         schedules: [
           { ScheduleID: 'SCH1', StudentID: 'STU1001', Day: 'Monday', Time: '16:00', Date: '', ApprovalStatus: 'Approved' },
@@ -686,10 +690,16 @@
                 </form>
 
                 {isDemoAvailable && (
-                  <div className="pt-2 border-t border-slate-200/70">
-                    <ClayButton variant="soft" className="w-full !py-2.5 text-indigo-700" onClick={onEnterDemo}>
-                      <i className="fas fa-wand-magic-sparkles"></i> Explore with Interactive Demo Data
-                    </ClayButton>
+                  <div className="pt-3 border-t border-slate-200/70 space-y-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-center text-slate-400">Quick Interactive Demo</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <ClayButton variant="soft" className="!py-2 !text-xs text-indigo-700" onClick={() => onEnterDemo('Owner')}>
+                        <i className="fas fa-crown"></i> Demo Owner
+                      </ClayButton>
+                      <ClayButton variant="soft" className="!py-2 !text-xs text-emerald-700" onClick={() => onEnterDemo('Tutor')}>
+                        <i className="fas fa-chalkboard-user"></i> Demo Tutor
+                      </ClayButton>
+                    </div>
                   </div>
                 )}
               </div>
@@ -1745,6 +1755,148 @@
       );
     }
 
+
+    // ==================== TUTORS VIEW (OWNER ONLY) ====================
+    function TutorsView({ tutors, students, sessions, currentUser, onAdd, onEdit, onQuickStatus, onDelete, onViewDashboard }) {
+      const [form, setForm] = useState({ name: '', username: '', password: '', phone: '', email: '', role: 'Tutor', status: 'Active' });
+      const [saving, setSaving] = useState(false);
+
+      const currentYM = getLocalTodayYMD().slice(0, 7);
+
+      const getTutorStats = useCallback((tutorId) => {
+        const stuIds = new Set(
+          students
+            .filter(s => s.ID !== 'ADMIN' && s.Status !== 'Admin' && (s.TutorID || 'OWNER') === tutorId)
+            .map(s => s.ID)
+        );
+        const stuMap = new Map(students.map(s => [s.ID, s]));
+        let hours = 0;
+        let earned = 0;
+        sessions.forEach(ses => {
+          if (ses.Attendance !== 'Present' || !stuIds.has(ses.StudentID)) return;
+          if (extractYearMonth(ses.Date) !== currentYM) return;
+          const h = parseNum(ses.Hours);
+          hours += h;
+          earned += h * parseNum(stuMap.get(ses.StudentID)?.HourlyRate);
+        });
+        const activeCount = [...stuIds].filter(id => (stuMap.get(id)?.Status || 'Active') === 'Active').length;
+        return { totalStudents: stuIds.size, activeCount, hours, earned };
+      }, [students, sessions, currentYM]);
+
+      const handleSubmit = async (e) => {
+        e.preventDefault();
+        setSaving(true);
+        const ok = await onAdd({
+          tutorId: 'TUT' + Math.floor(100 + Math.random() * 900),
+          name: form.name.trim(),
+          username: form.username.trim(),
+          password: form.password.trim(),
+          phone: form.phone.trim(),
+          email: form.email.trim(),
+          role: form.role,
+          status: form.status
+        });
+        setSaving(false);
+        if (ok) setForm({ name: '', username: '', password: '', phone: '', email: '', role: 'Tutor', status: 'Active' });
+      };
+
+      return (
+        <div className="space-y-6 animate-in">
+          <div>
+            <h2 className="text-2xl font-extrabold text-slate-900">Manage Tutors</h2>
+            <p className="text-xs text-slate-500">Add tutors with separate login accounts so each tutor manages their own dashboard and students.</p>
+          </div>
+
+          <ClayCard className="p-6">
+            <h3 className="text-base font-bold text-slate-800 mb-4 flex items-center gap-2">
+              <i className="fas fa-user-plus text-indigo-600"></i> Add New Tutor
+            </h3>
+            <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+              <NeuInput label="Full Name" required placeholder="e.g. Siti Rahma" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
+              <NeuInput label="Login Username" required placeholder="e.g. siti" value={form.username} onChange={e => setForm({ ...form, username: e.target.value })} />
+              <NeuInput label="Login Password" type="password" required placeholder="Min. 4 chars" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} />
+              <NeuSelect label="Role" value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}>
+                <option value="Tutor">Tutor (Own Students)</option>
+                <option value="Owner">Owner (All Tutors)</option>
+              </NeuSelect>
+              <NeuInput label="WhatsApp / Phone" placeholder="+62 812-xxxx-xxxx" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} />
+              <NeuInput label="Email" type="email" placeholder="tutor@example.com" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} />
+              <NeuSelect label="Status" value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}>
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+              </NeuSelect>
+              <ClayButton type="submit" variant="primary" loading={saving} className="w-full !py-2.5">
+                <i className="fas fa-plus"></i> Add Tutor
+              </ClayButton>
+            </form>
+          </ClayCard>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {tutors.map(t => {
+              const st = getTutorStats(t.TutorID);
+              const isSelf = t.TutorID === currentUser?.TutorID;
+              const isActive = (t.Status || 'Active') === 'Active';
+              const initials = (t.Name || 'T').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+              return (
+                <ClayCard key={t.TutorID} interactive className={`p-5 flex flex-col justify-between ${!isActive ? 'opacity-70' : ''}`}>
+                  <div>
+                    <div className="flex items-start justify-between gap-2 mb-4">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className={`clay-icon w-12 h-12 shrink-0 text-sm font-extrabold ${t.Role === 'Owner' ? 'clay-icon-violet' : 'clay-icon-mint'}`}>
+                          {initials}
+                        </div>
+                        <div className="min-w-0">
+                          <h4 className="font-bold text-slate-900 truncate">{t.Name}</h4>
+                          <p className="text-xs text-slate-500">@{t.Username} • {t.Role || 'Tutor'}</p>
+                        </div>
+                      </div>
+                      <StatusPill status={t.Status || 'Active'} />
+                    </div>
+
+                    <div className="neu-well p-3.5 space-y-2 text-xs">
+                      <div className="flex justify-between"><span className="text-slate-500">Students</span><span className="font-bold text-slate-800">{st.totalStudents} ({st.activeCount} active)</span></div>
+                      <div className="flex justify-between"><span className="text-slate-500">This Month</span><span className="font-bold text-indigo-700">{st.hours.toFixed(1)} hrs</span></div>
+                      <div className="flex justify-between"><span className="text-slate-500">Earned (Month)</span><span className="font-bold text-emerald-600">{formatIDR(st.earned)}</span></div>
+                      {(t.Phone || t.Email) && (
+                        <div className="pt-1.5 border-t border-slate-200/70 text-[11px] text-slate-500 space-y-0.5">
+                          {t.Phone && <p><i className="fab fa-whatsapp text-emerald-500 mr-1"></i>{t.Phone}</p>}
+                          {t.Email && <p className="truncate"><i className="fas fa-envelope text-indigo-500 mr-1"></i>{t.Email}</p>}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                    <ClayButton variant="soft" className="!px-3 !py-1.5 !text-xs text-indigo-700" onClick={() => onViewDashboard(t.TutorID)}>
+                      <i className="fas fa-eye"></i> Dashboard
+                    </ClayButton>
+                    <div className="flex gap-1.5">
+                      <select
+                        value={t.Status || 'Active'}
+                        onChange={e => onQuickStatus(t.TutorID, e.target.value)}
+                        className="neu-inset !py-1 !px-2 !rounded-xl text-[11px] font-bold cursor-pointer"
+                      >
+                        <option value="Active">Active</option>
+                        <option value="Inactive">Inactive</option>
+                      </select>
+                      <ClayButton variant="soft" className="!px-2.5 !py-1.5 !text-xs text-indigo-700" onClick={() => onEdit(t)} title="Edit Tutor">
+                        <i className="fas fa-pen"></i>
+                      </ClayButton>
+                      {!isSelf && t.TutorID !== 'OWNER' && (
+                        <ClayButton variant="soft" className="!px-2.5 !py-1.5 !text-xs text-rose-600" onClick={() => onDelete(t)} title="Delete Tutor">
+                          <i className="fas fa-trash"></i>
+                        </ClayButton>
+                      )}
+                    </div>
+                  </div>
+                </ClayCard>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
     // ==================== MAIN APP ====================
     function App() {
       const [isDemo, setIsDemo] = useState(false);
@@ -1755,12 +1907,17 @@
       const [activeTab, setActiveTab] = useState('overview');
       const [toastMsg, setToastMsg] = useState('');
 
+      const [tutors, setTutors] = useState([]);
+      const [currentUser, setCurrentUser] = useState(null);
+      const [ownerFilterTutorId, setOwnerFilterTutorId] = useState('ALL');
+
       const [students, setStudents] = useState([]);
       const [schedules, setSchedules] = useState([]);
       const [sessions, setSessions] = useState([]);
       const [payments, setPayments] = useState([]);
 
       const [editingStu, setEditingStu] = useState(null);
+      const [editingTutor, setEditingTutor] = useState(null);
       const [confirmDlg, setConfirmDlg] = useState(null);
       const [settingsOpen, setSettingsOpen] = useState(false);
       const [settingsForm, setSettingsForm] = useState({ username: 'admin', password: '', confirm: '' });
@@ -1778,6 +1935,7 @@
         (async () => {
           try {
             const data = await apiFetchAll();
+            setTutors(data.tutors || []);
             setStudents(data.students || []);
             setSchedules(data.schedules || []);
             setSessions(data.sessions || []);
@@ -1790,15 +1948,20 @@
         })();
       }, []);
 
-      const enterDemo = () => {
+      const enterDemo = (demoRole = 'Owner') => {
         const d = buildDemoData();
+        setTutors(d.tutors);
         setStudents(d.students);
         setSchedules(d.schedules);
         setSessions(d.sessions);
         setPayments(d.payments);
+        const user = demoRole === 'Tutor' ? d.tutors[1] : d.tutors[0];
+        setCurrentUser(user);
+        setOwnerFilterTutorId(user.Role === 'Owner' ? 'ALL' : user.TutorID);
+        setActiveTab('overview');
         setIsDemo(true);
         setAuthed(true);
-        showToast('Demo Mode active — all edits stay in memory');
+        showToast(`Demo Mode: signed in as ${user.Name} (${user.Role})`);
       };
 
       const handleLogin = async (username, password) => {
@@ -1806,9 +1969,13 @@
         try {
           const res = await apiPost('verifyLogin', { username, password });
           if (res.status === 'success') {
+            const user = res.user || { TutorID: 'OWNER', Name: res.username || 'Admin', Username: res.username || 'admin', Role: 'Owner' };
+            setCurrentUser(user);
+            setOwnerFilterTutorId(user.Role === 'Owner' ? 'ALL' : user.TutorID);
+            setActiveTab('overview');
             setIsDemo(false);
             setAuthed(true);
-            showToast('Welcome back!');
+            showToast(`Welcome back, ${user.Name}!`);
           } else {
             setBootError(res.message || 'Invalid credentials.');
           }
@@ -1822,6 +1989,7 @@
         setSyncing(true);
         try {
           const data = await apiFetchAll();
+          setTutors(data.tutors || []);
           setStudents(data.students || []);
           setSchedules(data.schedules || []);
           setSessions(data.sessions || []);
@@ -1834,11 +2002,41 @@
         }
       };
 
+      const isOwner = (currentUser?.Role || 'Owner') === 'Owner';
+      const activeTutorId = isOwner ? ownerFilterTutorId : (currentUser?.TutorID || 'OWNER');
+
+      const scopedStudents = useMemo(() => {
+        return students.filter(s => {
+          if (s.ID === 'ADMIN' || s.Status === 'Admin') return false;
+          const ownerId = s.TutorID || 'OWNER';
+          if (isOwner && ownerFilterTutorId === 'ALL') return true;
+          return ownerId === activeTutorId;
+        });
+      }, [students, isOwner, ownerFilterTutorId, activeTutorId]);
+
+      const scopedStudentIdSet = useMemo(() => new Set(scopedStudents.map(s => s.ID)), [scopedStudents]);
+      const scopedSchedules = useMemo(() => schedules.filter(s => scopedStudentIdSet.has(s.StudentID)), [schedules, scopedStudentIdSet]);
+      const scopedSessions = useMemo(() => sessions.filter(s => scopedStudentIdSet.has(s.StudentID)), [sessions, scopedStudentIdSet]);
+      const scopedPayments = useMemo(() => payments.filter(p => scopedStudentIdSet.has(p.StudentID)), [payments, scopedStudentIdSet]);
+
+      const effectiveTutorsList = useMemo(() => {
+        if (tutors.length > 0) return tutors;
+        return [{
+          TutorID: 'OWNER',
+          Name: currentUser?.Name || 'Arga D. Pratama',
+          Username: currentUser?.Username || 'admin',
+          Role: 'Owner',
+          Phone: currentUser?.Phone || '+62 822-1313-8912',
+          Email: currentUser?.Email || 'arga8193@gmail.com',
+          Status: 'Active'
+        }];
+      }, [tutors, currentUser]);
+
       const monthlyRecap = useMemo(() => {
-        const stuMap = new Map(students.map(s => [s.ID, s]));
+        const stuMap = new Map(scopedStudents.map(s => [s.ID, s]));
         const map = {};
         const ensure = (ym) => map[ym] || (map[ym] = { ym, sessionCount: 0, totalHours: 0, earnedFee: 0, collectedPaid: 0, paymentCount: 0 });
-        sessions.forEach(s => {
+        scopedSessions.forEach(s => {
           if (s.Attendance !== 'Present') return;
           const ym = extractYearMonth(s.Date);
           if (!ym) return;
@@ -1847,7 +2045,7 @@
           const rate = parseNum(stuMap.get(s.StudentID)?.HourlyRate);
           row.sessionCount += 1; row.totalHours += hrs; row.earnedFee += hrs * rate;
         });
-        payments.forEach(p => {
+        scopedPayments.forEach(p => {
           if ((p.Status || 'Approved') !== 'Approved') return;
           const ym = extractYearMonth(p.DatePaid);
           if (!ym) return;
@@ -1855,19 +2053,84 @@
           row.collectedPaid += parseNum(p.TotalAmount); row.paymentCount += 1;
         });
         return Object.values(map).sort((a, b) => b.ym.localeCompare(a.ym));
-      }, [students, sessions, payments]);
+      }, [scopedStudents, scopedSessions, scopedPayments]);
 
-      const pendingReqCount = useMemo(() => schedules.filter(s => s.ApprovalStatus === 'Pending').length, [schedules]);
-      const pendingPayCount = useMemo(() => payments.filter(p => (p.Status || 'Approved') === 'Pending').length, [payments]);
+      const pendingReqCount = useMemo(() => scopedSchedules.filter(s => s.ApprovalStatus === 'Pending').length, [scopedSchedules]);
+      const pendingPayCount = useMemo(() => scopedPayments.filter(p => (p.Status || 'Approved') === 'Pending').length, [scopedPayments]);
 
       // Mutations
       const addStudent = async (payload) => {
+        const assignTutorId = isOwner
+          ? (ownerFilterTutorId !== 'ALL' ? ownerFilterTutorId : (currentUser?.TutorID || 'OWNER'))
+          : (currentUser?.TutorID || 'OWNER');
+        const fullPayload = { ...payload, tutorId: assignTutorId };
         try {
-          if (!isDemo) await apiPost('addStudent', payload);
-          setStudents(prev => [...prev, { ID: payload.id, Name: payload.name, Class: payload.class, BillingType: payload.billingType, RateAmount: payload.rateAmount, RatePer: payload.ratePer, HourlyRate: payload.hourlyRate, Status: payload.status }]);
+          if (!isDemo) await apiPost('addStudent', fullPayload);
+          setStudents(prev => [...prev, { ID: fullPayload.id, Name: fullPayload.name, Class: fullPayload.class, BillingType: fullPayload.billingType, RateAmount: fullPayload.rateAmount, RatePer: fullPayload.ratePer, HourlyRate: fullPayload.hourlyRate, Status: fullPayload.status, TutorID: assignTutorId }]);
           showToast('Student added!');
           return true;
         } catch (err) { showToast('Failed: ' + err.message); return false; }
+      };
+
+      const addTutor = async (payload) => {
+        try {
+          if (!isDemo) await apiPost('addTutor', payload);
+          if (isDemo && tutors.some(t => t.Username.toLowerCase() === payload.username.toLowerCase())) {
+            showToast('Username already exists!');
+            return false;
+          }
+          setTutors(prev => {
+            const base = prev.length > 0 ? prev : effectiveTutorsList;
+            return [...base, { TutorID: payload.tutorId, Name: payload.name, Username: payload.username, Role: payload.role, Phone: payload.phone, Email: payload.email, Status: payload.status }];
+          });
+          showToast(`Tutor "${payload.name}" added!`);
+          return true;
+        } catch (err) { showToast('Failed: ' + err.message); return false; }
+      };
+
+      const quickTutorStatus = async (tutorId, status) => {
+        try {
+          if (!isDemo) await apiPost('updateTutorStatus', { tutorId, status });
+          setTutors(prev => prev.map(t => t.TutorID === tutorId ? { ...t, Status: status } : t));
+          showToast(`Tutor status updated to ${status}`);
+        } catch (err) { showToast('Failed: ' + err.message); }
+      };
+
+      const saveEditTutor = async (e) => {
+        e.preventDefault();
+        if (!editingTutor) return;
+        const payload = {
+          tutorId: editingTutor.TutorID,
+          name: editingTutor.Name.trim(),
+          username: editingTutor.Username.trim(),
+          password: editingTutor.NewPassword ? editingTutor.NewPassword.trim() : '',
+          role: editingTutor.Role || 'Tutor',
+          phone: editingTutor.Phone || '',
+          email: editingTutor.Email || '',
+          status: editingTutor.Status || 'Active'
+        };
+        try {
+          if (!isDemo) await apiPost('editTutor', payload);
+          setTutors(prev => prev.map(t => t.TutorID === payload.tutorId ? { ...t, Name: payload.name, Username: payload.username, Role: payload.role, Phone: payload.phone, Email: payload.email, Status: payload.status } : t));
+          setEditingTutor(null);
+          showToast('Tutor updated!');
+        } catch (err) { showToast('Failed: ' + err.message); }
+      };
+
+      const deleteTutorConfirmed = (tutor) => {
+        setConfirmDlg({
+          title: 'Delete Tutor?',
+          message: `Remove tutor "${tutor.Name}" (@${tutor.Username})? Their students will remain in Google Sheets.`,
+          onConfirm: async () => {
+            try {
+              if (!isDemo) await apiPost('deleteTutor', { tutorId: tutor.TutorID });
+              setTutors(prev => prev.filter(t => t.TutorID !== tutor.TutorID));
+              if (ownerFilterTutorId === tutor.TutorID) setOwnerFilterTutorId('ALL');
+              showToast(`Deleted tutor "${tutor.Name}"`);
+            } catch (err) { showToast('Failed: ' + err.message); }
+            setConfirmDlg(null);
+          }
+        });
       };
 
       const quickStatus = async (id, status) => {
@@ -1974,7 +2237,7 @@
         if (!settingsForm.username.trim() || !settingsForm.password.trim()) return setSettingsErr('Username and password are required.');
         if (settingsForm.password !== settingsForm.confirm) return setSettingsErr('Passwords do not match.');
         try {
-          if (!isDemo) await apiPost('updateAdminCredentials', { username: settingsForm.username.trim(), password: settingsForm.password.trim() });
+          if (!isDemo) await apiPost('updateAdminCredentials', { tutorId: currentUser?.TutorID || 'OWNER', username: settingsForm.username.trim(), password: settingsForm.password.trim() });
           setSettingsOpen(false);
           showToast('Admin credentials updated!');
         } catch (err) { setSettingsErr(err.message); }
@@ -1996,7 +2259,8 @@
         } else {
           lines = [{ date: raw, hrs: '-', fee: formatComma(parseNum(p.TotalAmount)) }];
         }
-        return { p, stu, title, lines };
+        const ownerTutor = effectiveTutorsList.find(t => t.TutorID === (stu.TutorID || 'OWNER')) || currentUser || { Name: 'Arga D. Pratama', Phone: '+62 822-1313-8912', Email: 'arga8193@gmail.com' };
+        return { p, stu, title, lines, tutor: ownerTutor };
       };
 
       const triggerPrintReceipt = (p) => {
@@ -2038,7 +2302,8 @@
         { id: 'students', label: 'Students', icon: 'fas fa-users' },
         { id: 'schedule', label: 'Schedule', icon: 'fas fa-calendar-alt', badge: pendingReqCount },
         { id: 'sessions', label: 'Attendance', icon: 'fas fa-calendar-check' },
-        { id: 'billing', label: 'Billing', icon: 'fas fa-file-invoice-dollar', badge: pendingPayCount }
+        { id: 'billing', label: 'Billing', icon: 'fas fa-file-invoice-dollar', badge: pendingPayCount },
+        ...(isOwner ? [{ id: 'tutors', label: 'Tutors', icon: 'fas fa-user-tie' }] : [])
       ];
 
       return (
@@ -2052,7 +2317,7 @@
                 </div>
                 <div className="hidden sm:block leading-tight">
                   <p className="font-extrabold text-sm text-slate-900 tracking-tight">Tutorial Management</p>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">{isDemo ? 'Demo Preview' : 'Live Google Sheets'}</p>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">{currentUser?.Name || 'Admin'} • {isOwner ? 'Owner' : 'Tutor'}{isDemo ? ' (Demo)' : ''}</p>
                 </div>
               </div>
 
@@ -2077,8 +2342,7 @@
                   <i className={`fas fa-sync-alt ${syncing ? 'fa-spin text-indigo-600' : ''}`}></i>
                 </ClayButton>
                 <ClayButton variant="soft" className="!p-2.5 !text-xs" onClick={() => {
-                  const adminRow = students.find(s => s.ID === 'ADMIN' || s.Status === 'Admin');
-                  setSettingsForm({ username: adminRow?.Username || 'admin', password: '', confirm: '' });
+                  setSettingsForm({ username: currentUser?.Username || 'admin', password: '', confirm: '' });
                   setSettingsErr('');
                   setSettingsOpen(true);
                 }} title="Admin Settings">
@@ -2093,20 +2357,57 @@
 
           {/* MAIN CONTENT */}
           <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-20">
+            {isOwner && activeTab !== 'tutors' && effectiveTutorsList.length > 0 && (
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+                <div className="neu-well px-3.5 py-2 flex items-center gap-2 text-xs">
+                  <i className="fas fa-filter text-indigo-600"></i>
+                  <span className="font-bold text-slate-600">Viewing Dashboard:</span>
+                  <select
+                    value={ownerFilterTutorId}
+                    onChange={e => setOwnerFilterTutorId(e.target.value)}
+                    className="bg-transparent font-extrabold text-indigo-700 outline-none cursor-pointer"
+                  >
+                    <option value="ALL">All Tutors ({effectiveTutorsList.length})</option>
+                    {effectiveTutorsList.map(t => (
+                      <option key={t.TutorID} value={t.TutorID}>{t.Name} ({t.Role || 'Tutor'})</option>
+                    ))}
+                  </select>
+                </div>
+                {ownerFilterTutorId !== 'ALL' && (
+                  <ClayButton variant="soft" className="!px-3 !py-1.5 !text-xs text-indigo-700" onClick={() => setOwnerFilterTutorId('ALL')}>
+                    <i className="fas fa-rotate-left"></i> Show All Tutors
+                  </ClayButton>
+                )}
+              </div>
+            )}
+
             {activeTab === 'overview' && (
-              <OverviewView students={students} schedules={schedules} sessions={sessions} payments={payments} monthlyRecap={monthlyRecap} onNavigate={setActiveTab} />
+              <OverviewView students={scopedStudents} schedules={scopedSchedules} sessions={scopedSessions} payments={scopedPayments} monthlyRecap={monthlyRecap} onNavigate={setActiveTab} />
             )}
             {activeTab === 'students' && (
-              <StudentsView students={students} onAdd={addStudent} onQuickStatus={quickStatus} onEdit={(s) => setEditingStu({ ...s })} onDelete={deleteStudentConfirmed} />
+              <StudentsView students={scopedStudents} onAdd={addStudent} onQuickStatus={quickStatus} onEdit={(s) => setEditingStu({ ...s })} onDelete={deleteStudentConfirmed} />
             )}
             {activeTab === 'schedule' && (
-              <ScheduleView students={students} schedules={schedules} onAdd={addSchedule} onApprove={approveSchedule} onDelete={deleteScheduleConfirmed} />
+              <ScheduleView students={scopedStudents} schedules={scopedSchedules} onAdd={addSchedule} onApprove={approveSchedule} onDelete={deleteScheduleConfirmed} />
             )}
             {activeTab === 'sessions' && (
-              <AttendanceView students={students} schedules={schedules} sessions={sessions} onSaveBulk={saveBulkSessions} />
+              <AttendanceView students={scopedStudents} schedules={scopedSchedules} sessions={scopedSessions} onSaveBulk={saveBulkSessions} />
             )}
             {activeTab === 'billing' && (
-              <BillingView students={students} sessions={sessions} payments={payments} monthlyRecap={monthlyRecap} onApprovePay={approvePayment} onAddPayment={addPayment} onPrintReceipt={triggerPrintReceipt} onGenerateReceiptImg={generateReceiptImg} />
+              <BillingView students={scopedStudents} sessions={scopedSessions} payments={scopedPayments} monthlyRecap={monthlyRecap} onApprovePay={approvePayment} onAddPayment={addPayment} onPrintReceipt={triggerPrintReceipt} onGenerateReceiptImg={generateReceiptImg} />
+            )}
+            {isOwner && activeTab === 'tutors' && (
+              <TutorsView
+                tutors={effectiveTutorsList}
+                students={students}
+                sessions={sessions}
+                currentUser={currentUser}
+                onAdd={addTutor}
+                onEdit={(t) => setEditingTutor({ ...t, NewPassword: '' })}
+                onQuickStatus={quickTutorStatus}
+                onDelete={deleteTutorConfirmed}
+                onViewDashboard={(tid) => { setOwnerFilterTutorId(tid); setActiveTab('overview'); showToast('Switched dashboard view'); }}
+              />
             )}
           </main>
 
@@ -2159,9 +2460,9 @@
                 </table>
                 <div className="mt-6 flex justify-between items-end border-t pt-5 text-xs text-gray-600">
                   <div>
-                    <p className="font-bold text-gray-900 text-sm">Arga D. Pratama</p>
-                    <p>+62 822-1313-8912</p>
-                    <p>arga8193@gmail.com</p>
+                    <p className="font-bold text-gray-900 text-sm">{receiptData.tutor?.Name || 'Arga D. Pratama'}</p>
+                    {receiptData.tutor?.Phone && <p>{receiptData.tutor.Phone}</p>}
+                    {receiptData.tutor?.Email && <p>{receiptData.tutor.Email}</p>}
                   </div>
                   <p className="italic text-gray-500">Thank you for your payment.</p>
                 </div>
@@ -2194,6 +2495,37 @@
                 <div className="pt-3 flex justify-end gap-2">
                   <ClayButton variant="soft" onClick={() => setEditingStu(null)}>Cancel</ClayButton>
                   <ClayButton type="submit" variant="primary">Save Changes</ClayButton>
+                </div>
+              </form>
+            )}
+          </GlassModal>
+
+          {/* EDIT TUTOR MODAL */}
+          <GlassModal open={!!editingTutor} title="Edit Tutor Account" icon="fas fa-user-tie" onClose={() => setEditingTutor(null)}>
+            {editingTutor && (
+              <form onSubmit={saveEditTutor} className="space-y-3.5">
+                <NeuInput label="Full Name" required value={editingTutor.Name} onChange={e => setEditingTutor({ ...editingTutor, Name: e.target.value })} />
+                <div className="grid grid-cols-2 gap-2">
+                  <NeuInput label="Username" required value={editingTutor.Username} onChange={e => setEditingTutor({ ...editingTutor, Username: e.target.value })} />
+                  <NeuInput label="New Password (optional)" type="password" placeholder="Keep current" value={editingTutor.NewPassword || ''} onChange={e => setEditingTutor({ ...editingTutor, NewPassword: e.target.value })} />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <NeuInput label="WhatsApp / Phone" value={editingTutor.Phone || ''} onChange={e => setEditingTutor({ ...editingTutor, Phone: e.target.value })} />
+                  <NeuInput label="Email" type="email" value={editingTutor.Email || ''} onChange={e => setEditingTutor({ ...editingTutor, Email: e.target.value })} />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <NeuSelect label="Role" value={editingTutor.Role || 'Tutor'} onChange={e => setEditingTutor({ ...editingTutor, Role: e.target.value })}>
+                    <option value="Tutor">Tutor</option>
+                    <option value="Owner">Owner</option>
+                  </NeuSelect>
+                  <NeuSelect label="Status" value={editingTutor.Status || 'Active'} onChange={e => setEditingTutor({ ...editingTutor, Status: e.target.value })}>
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                  </NeuSelect>
+                </div>
+                <div className="pt-3 flex justify-end gap-2">
+                  <ClayButton variant="soft" onClick={() => setEditingTutor(null)}>Cancel</ClayButton>
+                  <ClayButton type="submit" variant="primary">Save Tutor</ClayButton>
                 </div>
               </form>
             )}
