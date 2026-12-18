@@ -2074,7 +2074,13 @@
 
       const addTutor = async (payload) => {
         try {
-          if (!isDemo) await apiPost('addTutor', payload);
+          if (!isDemo) {
+            const res = await apiPost('addTutor', payload);
+            if (!res || !res.saved || !res.tutorId) {
+              showToast('Belum tersimpan! Pastikan Code.gs terbaru sudah di-redeploy (New version) di Apps Script.');
+              return false;
+            }
+          }
           if (isDemo && tutors.some(t => t.Username.toLowerCase() === payload.username.toLowerCase())) {
             showToast('Username already exists!');
             return false;
@@ -2083,9 +2089,12 @@
             const base = prev.length > 0 ? prev : effectiveTutorsList;
             return [...base, { TutorID: payload.tutorId, Name: payload.name, Username: payload.username, Role: payload.role, Phone: payload.phone, Email: payload.email, Status: payload.status }];
           });
-          showToast(`Tutor "${payload.name}" added!`);
+          showToast(isDemo ? `Tutor "${payload.name}" ditambahkan (Demo Mode)` : `Tutor "${payload.name}" tersimpan ke Google Sheets!`);
           return true;
-        } catch (err) { showToast('Failed: ' + err.message); return false; }
+        } catch (err) {
+          showToast('Gagal menyimpan tutor: ' + err.message);
+          return false;
+        }
       };
 
       const quickTutorStatus = async (tutorId, status) => {
