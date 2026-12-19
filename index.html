@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tutorial Management — 3D Clay Dashboard</title>
+  <title>Tutorial Management</title>
 
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
@@ -308,7 +308,7 @@
     const { useState, useEffect, useMemo, useRef, useCallback } = React;
 
     // ==================== CONFIG & HELPERS ====================
-    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzu2qOnR7jZqmP17nKPwua3xL69etX_U_cMeqk6rdWZcYxs0ANZ4LUe5riOUNqry4zK/exec';
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxD1gikS_f53JvA6lXJgHW15ZCmLHpL9hFBgX1fWXvb-H0CHq8WH51IlLl4yL9TZV5h/exec';
     const GAS_API_KEY = 'M4THISME_SECRET_2026';
 
     const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -384,67 +384,6 @@
       return s;
     }
 
-    function buildDemoData() {
-      const now = new Date();
-      const ym = (offset) => {
-        const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
-        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      };
-      const m0 = ym(0), m1 = ym(-1), m2 = ym(-2), m3 = ym(-3);
-      return {
-        tutors: [
-          { TutorID: 'OWNER', Name: 'Arga D. Pratama', Username: 'admin', Role: 'Owner', Phone: '+62 822-1313-8912', Email: 'arga8193@gmail.com', Status: 'Active' },
-          { TutorID: 'TUT201', Name: 'Siti Rahma', Username: 'siti', Role: 'Tutor', Phone: '+62 813-9988-7766', Email: 'siti.tutor@example.com', Status: 'Active' }
-        ],
-        students: [
-          { ID: 'STU1001', Name: 'Alex Pratama', Class: 'Grade 9', BillingType: 'Monthly', RateAmount: 150000, RatePer: 1.5, HourlyRate: 100000, Status: 'Active', TutorID: 'OWNER' },
-          { ID: 'STU1002', Name: 'Nadia Kusuma', Class: 'Grade 11', BillingType: 'Monthly', RateAmount: 180000, RatePer: 1.5, HourlyRate: 120000, Status: 'Active', TutorID: 'OWNER' },
-          { ID: 'STU1003', Name: 'Bima Santoso', Class: 'Grade 6', BillingType: 'Daily', RateAmount: 90000, RatePer: 1, HourlyRate: 90000, Status: 'Active', TutorID: 'TUT201' },
-          { ID: 'STU1004', Name: 'Clara Wijaya', Class: 'Grade 12', BillingType: 'Monthly', RateAmount: 200000, RatePer: 2, HourlyRate: 100000, Status: 'On Holiday', TutorID: 'TUT201' },
-          { ID: 'STU1005', Name: 'Rafa Mahendra', Class: 'Grade 8', BillingType: 'Monthly', RateAmount: 120000, RatePer: 1.5, HourlyRate: 80000, Status: 'Inactive', TutorID: 'OWNER' }
-        ],
-        schedules: [
-          { ScheduleID: 'SCH1', StudentID: 'STU1001', Day: 'Monday', Time: '16:00', Date: '', ApprovalStatus: 'Approved' },
-          { ScheduleID: 'SCH2', StudentID: 'STU1001', Day: 'Thursday', Time: '16:00', Date: '', ApprovalStatus: 'Approved' },
-          { ScheduleID: 'SCH3', StudentID: 'STU1002', Day: 'Tuesday', Time: '17:00', Date: '', ApprovalStatus: 'Approved' },
-          { ScheduleID: 'SCH4', StudentID: 'STU1002', Day: 'Friday', Time: '17:00', Date: '', ApprovalStatus: 'Approved' },
-          { ScheduleID: 'SCH5', StudentID: 'STU1003', Day: 'Wednesday', Time: '15:00', Date: '', ApprovalStatus: 'Approved' },
-          { ScheduleID: 'SCH6', StudentID: 'STU1004', Day: 'Saturday', Time: '10:00', Date: '', ApprovalStatus: 'Approved' },
-          { ScheduleID: 'EXT1', StudentID: 'STU1002', Day: 'Sunday', Time: '14:00', Date: getLocalTodayYMD(new Date(now.getFullYear(), now.getMonth(), Math.min(28, now.getDate() + 2))), ApprovalStatus: 'Pending' }
-        ],
-        sessions: [
-          { SessionID: 'S1', StudentID: 'STU1001', Date: `${m3}-05`, Hours: 1.5, Attendance: 'Present' },
-          { SessionID: 'S2', StudentID: 'STU1002', Date: `${m3}-08`, Hours: 1.5, Attendance: 'Present' },
-          { SessionID: 'S3', StudentID: 'STU1003', Date: `${m3}-12`, Hours: 2, Attendance: 'Present' },
-          { SessionID: 'S4', StudentID: 'STU1001', Date: `${m2}-04`, Hours: 1.5, Attendance: 'Present' },
-          { SessionID: 'S5', StudentID: 'STU1002', Date: `${m2}-07`, Hours: 3, Attendance: 'Present' },
-          { SessionID: 'S6', StudentID: 'STU1004', Date: `${m2}-15`, Hours: 2, Attendance: 'Present' },
-          { SessionID: 'S7', StudentID: 'STU1003', Date: `${m2}-20`, Hours: 2, Attendance: 'Present' },
-          { SessionID: 'S8', StudentID: 'STU1001', Date: `${m1}-03`, Hours: 3, Attendance: 'Present' },
-          { SessionID: 'S9', StudentID: 'STU1002', Date: `${m1}-09`, Hours: 3, Attendance: 'Present' },
-          { SessionID: 'S10', StudentID: 'STU1004', Date: `${m1}-14`, Hours: 2, Attendance: 'Present' },
-          { SessionID: 'S11', StudentID: 'STU1003', Date: `${m1}-19`, Hours: 2, Attendance: 'Present' },
-          { SessionID: 'S12', StudentID: 'STU1001', Date: `${m1}-24`, Hours: 1.5, Attendance: 'Absent' },
-          { SessionID: 'S13', StudentID: 'STU1001', Date: `${m0}-02`, Hours: 1.5, Attendance: 'Present' },
-          { SessionID: 'S14', StudentID: 'STU1002', Date: `${m0}-04`, Hours: 1.5, Attendance: 'Present' },
-          { SessionID: 'S15', StudentID: 'STU1003', Date: `${m0}-06`, Hours: 2, Attendance: 'Present' },
-          { SessionID: 'S16', StudentID: 'STU1001', Date: `${m0}-10`, Hours: 1.5, Attendance: 'Present' },
-          { SessionID: 'S17', StudentID: 'STU1002', Date: `${m0}-13`, Hours: 1.5, Attendance: 'Present' }
-        ],
-        payments: [
-          { PaymentID: 'PAY101', StudentID: 'STU1001', BillingPeriod: `${formatMonthYearLabel(m3)} | ${m3}-05=1.5=150000`, TotalHours: 1.5, HourlyRate: 100000, TotalAmount: 150000, DatePaid: `${m3}-28`, Status: 'Approved' },
-          { PaymentID: 'PAY102', StudentID: 'STU1002', BillingPeriod: `${formatMonthYearLabel(m3)}`, TotalHours: 1.5, HourlyRate: 120000, TotalAmount: 180000, DatePaid: `${m3}-29`, Status: 'Approved' },
-          { PaymentID: 'PAY103', StudentID: 'STU1003', BillingPeriod: `${formatMonthYearLabel(m3)}`, TotalHours: 2, HourlyRate: 90000, TotalAmount: 180000, DatePaid: `${m3}-27`, Status: 'Approved' },
-          { PaymentID: 'PAY104', StudentID: 'STU1002', BillingPeriod: `${formatMonthYearLabel(m2)}`, TotalHours: 3, HourlyRate: 120000, TotalAmount: 360000, DatePaid: `${m2}-28`, Status: 'Approved' },
-          { PaymentID: 'PAY105', StudentID: 'STU1001', BillingPeriod: `${formatMonthYearLabel(m2)}`, TotalHours: 1.5, HourlyRate: 100000, TotalAmount: 150000, DatePaid: `${m2}-25`, Status: 'Approved' },
-          { PaymentID: 'PAY106', StudentID: 'STU1004', BillingPeriod: `${formatMonthYearLabel(m2)}`, TotalHours: 2, HourlyRate: 100000, TotalAmount: 200000, DatePaid: `${m2}-26`, Status: 'Approved' },
-          { PaymentID: 'PAY107', StudentID: 'STU1001', BillingPeriod: `${formatMonthYearLabel(m1)}`, TotalHours: 3, HourlyRate: 100000, TotalAmount: 300000, DatePaid: `${m1}-28`, Status: 'Approved' },
-          { PaymentID: 'PAY108', StudentID: 'STU1002', BillingPeriod: `${formatMonthYearLabel(m1)}`, TotalHours: 3, HourlyRate: 120000, TotalAmount: 360000, DatePaid: `${m1}-27`, Status: 'Approved' },
-          { PaymentID: 'PAY109', StudentID: 'STU1003', BillingPeriod: `${formatMonthYearLabel(m1)}`, TotalHours: 2, HourlyRate: 90000, TotalAmount: 180000, DatePaid: `${m1}-29`, Status: 'Approved' },
-          { PaymentID: 'PAY110', StudentID: 'STU1003', BillingPeriod: `${formatMonthYearLabel(m0)} Request`, TotalHours: 2, HourlyRate: 90000, TotalAmount: 180000, DatePaid: getLocalTodayYMD(), Status: 'Pending' }
-        ]
-      };
-    }
 
     // ==================== API SERVICE ====================
     async function apiFetchAll() {
@@ -658,7 +597,7 @@
     }
 
     // ==================== LOGIN SCREEN ====================
-    function LoginScreen({ loading, error, isDemoAvailable, onLogin, onEnterDemo }) {
+    function LoginScreen({ loading, error, onLogin }) {
       const [username, setUsername] = useState('');
       const [password, setPassword] = useState('');
       const [submitting, setSubmitting] = useState(false);
@@ -678,7 +617,7 @@
                 <i className="fas fa-chalkboard-teacher"></i>
               </div>
               <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Tutorial Management</h1>
-              <p className="text-sm text-slate-500 mt-1">3D Clay Admin Portal • Schedules, Attendance & Billing</p>
+              <p className="text-sm text-slate-500 mt-1">Admin Portal • Schedules, Attendance & Billing</p>
             </div>
 
             {loading ? (
@@ -716,19 +655,6 @@
                   </ClayButton>
                 </form>
 
-                {isDemoAvailable && (
-                  <div className="pt-3 border-t border-slate-200/70 space-y-2">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-center text-slate-400">Quick Interactive Demo</p>
-                    <div className="grid grid-cols-2 gap-2">
-                      <ClayButton variant="soft" className="!py-2 !text-xs text-indigo-700" onClick={() => onEnterDemo('Owner')}>
-                        <i className="fas fa-crown"></i> Demo Owner
-                      </ClayButton>
-                      <ClayButton variant="soft" className="!py-2 !text-xs text-emerald-700" onClick={() => onEnterDemo('Tutor')}>
-                        <i className="fas fa-chalkboard-user"></i> Demo Tutor
-                      </ClayButton>
-                    </div>
-                  </div>
-                )}
               </div>
             )}
           </div>
@@ -1933,7 +1859,6 @@
 
     // ==================== MAIN APP ====================
     function App() {
-      const [isDemo, setIsDemo] = useState(false);
       const [authed, setAuthed] = useState(false);
       const [bootLoading, setBootLoading] = useState(true);
       const [bootError, setBootError] = useState('');
@@ -1975,28 +1900,12 @@
             setSessions(data.sessions || []);
             setPayments(data.payments || []);
           } catch (err) {
-            setBootError('Could not connect to Google Sheets API. You can retry after redeploying Code.gs or explore Demo Mode below.');
+            setBootError('Could not connect to Google Sheets API. Please check your internet connection or Code.gs deployment.');
           } finally {
             setBootLoading(false);
           }
         })();
       }, []);
-
-      const enterDemo = (demoRole = 'Owner') => {
-        const d = buildDemoData();
-        setTutors(d.tutors);
-        setStudents(d.students);
-        setSchedules(d.schedules);
-        setSessions(d.sessions);
-        setPayments(d.payments);
-        const user = demoRole === 'Tutor' ? d.tutors[1] : d.tutors[0];
-        setCurrentUser(user);
-        setOwnerFilterTutorId(user.Role === 'Owner' ? 'ALL' : user.TutorID);
-        setActiveTab('overview');
-        setIsDemo(true);
-        setAuthed(true);
-        showToast(`Demo Mode: signed in as ${user.Name} (${user.Role})`);
-      };
 
       const handleLogin = async (username, password) => {
         setBootError('');
@@ -2007,19 +1916,17 @@
             setCurrentUser(user);
             setOwnerFilterTutorId(user.Role === 'Owner' ? 'ALL' : user.TutorID);
             setActiveTab('overview');
-            setIsDemo(false);
             setAuthed(true);
             showToast(`Welcome back, ${user.Name}!`);
           } else {
             setBootError(res.message || 'Invalid credentials.');
           }
         } catch (err) {
-          setBootError(err.message || 'Login failed. Try Demo Mode to preview the UI.');
+          setBootError(err.message || 'Login failed. Please check your credentials and connection.');
         }
       };
 
       const refreshSheet = async () => {
-        if (isDemo) { showToast('Demo Mode uses local sample data'); return; }
         setSyncing(true);
         try {
           const data = await apiFetchAll();
@@ -2099,7 +2006,7 @@
           : (currentUser?.TutorID || 'OWNER');
         const fullPayload = { ...payload, tutorId: assignTutorId };
         try {
-          if (!isDemo) await apiPost('addStudent', fullPayload);
+          await apiPost('addStudent', fullPayload);
           setStudents(prev => [...prev, { ID: fullPayload.id, Name: fullPayload.name, Class: fullPayload.class, BillingType: fullPayload.billingType, RateAmount: fullPayload.rateAmount, RatePer: fullPayload.ratePer, HourlyRate: fullPayload.hourlyRate, Status: fullPayload.status, TutorID: assignTutorId }]);
           showToast('Student added!');
           return true;
@@ -2108,22 +2015,16 @@
 
       const addTutor = async (payload) => {
         try {
-          if (!isDemo) {
-            const res = await apiPost('addTutor', payload);
-            if (!res || !res.saved || !res.tutorId) {
-              showToast('Belum tersimpan! Pastikan Code.gs terbaru sudah di-redeploy (New version) di Apps Script.');
-              return false;
-            }
-          }
-          if (isDemo && tutors.some(t => t.Username.toLowerCase() === payload.username.toLowerCase())) {
-            showToast('Username already exists!');
+          const res = await apiPost('addTutor', payload);
+          if (!res || !res.saved || !res.tutorId) {
+            showToast('Belum tersimpan! Pastikan Code.gs terbaru sudah di-redeploy (New version) di Apps Script.');
             return false;
           }
           setTutors(prev => {
             const base = prev.length > 0 ? prev : effectiveTutorsList;
             return [...base, { TutorID: payload.tutorId, Name: payload.name, Username: payload.username, Role: payload.role, Phone: payload.phone, Email: payload.email, Status: payload.status }];
           });
-          showToast(isDemo ? `Tutor "${payload.name}" ditambahkan (Demo Mode)` : `Tutor "${payload.name}" tersimpan ke Google Sheets!`);
+          showToast(`Tutor "${payload.name}" tersimpan ke Google Sheets!`);
           return true;
         } catch (err) {
           showToast('Gagal menyimpan tutor: ' + err.message);
@@ -2133,7 +2034,7 @@
 
       const quickTutorStatus = async (tutorId, status) => {
         try {
-          if (!isDemo) await apiPost('updateTutorStatus', { tutorId, status });
+          await apiPost('updateTutorStatus', { tutorId, status });
           setTutors(prev => prev.map(t => t.TutorID === tutorId ? { ...t, Status: status } : t));
           showToast(`Tutor status updated to ${status}`);
         } catch (err) { showToast('Failed: ' + err.message); }
@@ -2153,7 +2054,7 @@
           status: editingTutor.Status || 'Active'
         };
         try {
-          if (!isDemo) await apiPost('editTutor', payload);
+          await apiPost('editTutor', payload);
           setTutors(prev => prev.map(t => t.TutorID === payload.tutorId ? { ...t, Name: payload.name, Username: payload.username, Role: payload.role, Phone: payload.phone, Email: payload.email, Status: payload.status } : t));
           setEditingTutor(null);
           showToast('Tutor updated!');
@@ -2166,7 +2067,7 @@
           message: `Remove tutor "${tutor.Name}" (@${tutor.Username})? Their students will remain in Google Sheets.`,
           onConfirm: async () => {
             try {
-              if (!isDemo) await apiPost('deleteTutor', { tutorId: tutor.TutorID });
+              await apiPost('deleteTutor', { tutorId: tutor.TutorID });
               setTutors(prev => prev.filter(t => t.TutorID !== tutor.TutorID));
               if (ownerFilterTutorId === tutor.TutorID) setOwnerFilterTutorId('ALL');
               showToast(`Deleted tutor "${tutor.Name}"`);
@@ -2178,7 +2079,7 @@
 
       const quickStatus = async (id, status) => {
         try {
-          if (!isDemo) await apiPost('updateStudentStatus', { id, status });
+          await apiPost('updateStudentStatus', { id, status });
           setStudents(prev => prev.map(s => s.ID === id ? { ...s, Status: status } : s));
           showToast(`Status updated to ${status}`);
         } catch (err) { showToast('Failed: ' + err.message); }
@@ -2191,7 +2092,7 @@
         const rPer = parseNum(editingStu.RatePer) || 1;
         const payload = { id: editingStu.ID, name: editingStu.Name.trim(), class: editingStu.Class, billingType: editingStu.BillingType, status: editingStu.Status, rateAmount: rAmt, ratePer: rPer, hourlyRate: rAmt / rPer };
         try {
-          if (!isDemo) await apiPost('editStudent', payload);
+          await apiPost('editStudent', payload);
           setStudents(prev => prev.map(s => s.ID === payload.id ? { ...s, Name: payload.name, Class: payload.class, BillingType: payload.billingType, Status: payload.status, RateAmount: payload.rateAmount, RatePer: payload.ratePer, HourlyRate: payload.hourlyRate } : s));
           setEditingStu(null);
           showToast('Student updated!');
@@ -2204,7 +2105,7 @@
           message: `Remove "${stu.Name}" (${stu.ID}) and all their scheduled slots?`,
           onConfirm: async () => {
             try {
-              if (!isDemo) await apiPost('deleteStudent', { id: stu.ID, deleteSchedules: true });
+              await apiPost('deleteStudent', { id: stu.ID, deleteSchedules: true });
               setStudents(prev => prev.filter(s => s.ID !== stu.ID));
               setSchedules(prev => prev.filter(s => s.StudentID !== stu.ID));
               showToast(`Deleted "${stu.Name}"`);
@@ -2216,7 +2117,7 @@
 
       const addSchedule = async (payload) => {
         try {
-          if (!isDemo) await apiPost('addSchedule', payload);
+          await apiPost('addSchedule', payload);
           setSchedules(prev => [...prev, { ScheduleID: payload.scheduleId, StudentID: payload.studentId, Day: payload.day, Time: payload.time, Date: payload.date, ApprovalStatus: 'Approved' }]);
           showToast('Schedule added!');
           return true;
@@ -2225,7 +2126,7 @@
 
       const approveSchedule = async (id, status) => {
         try {
-          if (!isDemo) await apiPost('updateScheduleStatus', { id, status });
+          await apiPost('updateScheduleStatus', { id, status });
           if (status === 'Rejected') setSchedules(prev => prev.filter(s => s.ScheduleID !== id));
           else setSchedules(prev => prev.map(s => s.ScheduleID === id ? { ...s, ApprovalStatus: 'Approved' } : s));
           showToast(`Schedule ${status.toLowerCase()}!`);
@@ -2238,7 +2139,7 @@
           message: 'This schedule slot will be permanently deleted.',
           onConfirm: async () => {
             try {
-              if (!isDemo) await apiPost('deleteSchedule', { id });
+              await apiPost('deleteSchedule', { id });
               setSchedules(prev => prev.filter(s => s.ScheduleID !== id));
               showToast('Schedule removed');
             } catch (err) { showToast('Failed: ' + err.message); }
@@ -2249,7 +2150,7 @@
 
       const saveBulkSessions = async (records) => {
         try {
-          if (!isDemo) await apiPost('addBulkSessions', records);
+          await apiPost('addBulkSessions', records);
           setSessions(prev => [...prev, ...records.map(r => ({ SessionID: r.sessionId, StudentID: r.studentId, Date: r.date, Hours: r.hours, Attendance: r.attendance }))]);
           showToast(`${records.length} attendance record(s) saved!`);
           return true;
@@ -2258,7 +2159,7 @@
 
       const approvePayment = async (id, status) => {
         try {
-          if (!isDemo) await apiPost('updatePaymentStatus', { id, status });
+          await apiPost('updatePaymentStatus', { id, status });
           if (status === 'Rejected') setPayments(prev => prev.filter(p => p.PaymentID !== id));
           else setPayments(prev => prev.map(p => p.PaymentID === id ? { ...p, Status: 'Approved' } : p));
           showToast(`Payment ${status.toLowerCase()}!`);
@@ -2267,7 +2168,7 @@
 
       const addPayment = async (payload) => {
         try {
-          if (!isDemo) await apiPost('addPayment', payload);
+          await apiPost('addPayment', payload);
           setPayments(prev => [...prev, { PaymentID: payload.paymentId, StudentID: payload.studentId, BillingPeriod: payload.billingPeriod, TotalHours: payload.totalHours, HourlyRate: payload.hourlyRate, TotalAmount: payload.totalAmount, DatePaid: payload.datePaid, Status: 'Approved' }]);
           showToast('Payment marked as Paid!');
           return true;
@@ -2280,7 +2181,7 @@
         if (!settingsForm.username.trim() || !settingsForm.password.trim()) return setSettingsErr('Username and password are required.');
         if (settingsForm.password !== settingsForm.confirm) return setSettingsErr('Passwords do not match.');
         try {
-          if (!isDemo) await apiPost('updateAdminCredentials', { tutorId: currentUser?.TutorID || 'OWNER', username: settingsForm.username.trim(), password: settingsForm.password.trim() });
+          await apiPost('updateAdminCredentials', { tutorId: currentUser?.TutorID || 'OWNER', username: settingsForm.username.trim(), password: settingsForm.password.trim() });
           setSettingsOpen(false);
           showToast('Admin credentials updated!');
         } catch (err) { setSettingsErr(err.message); }
@@ -2331,9 +2232,7 @@
             <LoginScreen
               loading={bootLoading}
               error={bootError}
-              isDemoAvailable={true}
               onLogin={handleLogin}
-              onEnterDemo={enterDemo}
             />
             <Toast message={toastMsg} />
           </>
@@ -2360,7 +2259,7 @@
                 </div>
                 <div className="leading-tight min-w-0">
                   <p className="font-extrabold text-xs sm:text-sm text-slate-900 tracking-tight truncate">Tutorial Management</p>
-                  <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-indigo-600 truncate">{currentUser?.Name || 'Admin'} • {isOwner ? 'Owner' : 'Tutor'}{isDemo ? ' (Demo)' : ''}</p>
+                  <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-indigo-600 truncate">{currentUser?.Name || 'Admin'} • {isOwner ? 'Owner' : 'Tutor'}</p>
                 </div>
               </div>
 
