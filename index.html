@@ -255,6 +255,33 @@
     ::-webkit-scrollbar-thumb { background: rgba(130, 145, 185, 0.35); border-radius: 9999px; }
     ::-webkit-scrollbar-thumb:hover { background: rgba(91, 103, 241, 0.45); }
 
+    .glass-bottom-nav {
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border-top: 1px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 -10px 30px rgba(112, 128, 175, 0.22);
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    @media (max-width: 640px) {
+      .clay-card {
+        border-radius: 20px;
+        box-shadow:
+          8px 10px 20px var(--shadow-dark),
+          -6px -6px 16px var(--shadow-light),
+          inset 2px 2px 6px rgba(255, 255, 255, 0.92),
+          inset -2px -3px 8px rgba(173, 186, 224, 0.22);
+      }
+      .neu-inset {
+        font-size: 16px !important; /* prevents iOS Safari auto-zoom on focus */
+      }
+      .ambient-orb { opacity: 0.34; filter: blur(46px); }
+    }
+
     @media print {
       body * { visibility: hidden !important; }
       #print-area, #print-area * { visibility: visible !important; }
@@ -281,7 +308,7 @@
     const { useState, useEffect, useMemo, useRef, useCallback } = React;
 
     // ==================== CONFIG & HELPERS ====================
-    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzu2qOnR7jZqmP17nKPwua3xL69etX_U_cMeqk6rdWZcYxs0ANZ4LUe5riOUNqry4zK/exec';
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxD1gikS_f53JvA6lXJgHW15ZCmLHpL9hFBgX1fWXvb-H0CHq8WH51IlLl4yL9TZV5h/exec';
     const GAS_API_KEY = 'M4THISME_SECRET_2026';
 
     const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -476,13 +503,13 @@
 
     function StatCard({ label, value, sub, icon, color = 'indigo', onClick }) {
       return (
-        <ClayCard interactive={!!onClick} onClick={onClick} className="p-5 flex items-start justify-between gap-3">
+        <ClayCard interactive={!!onClick} onClick={onClick} className="p-3.5 sm:p-5 flex items-start justify-between gap-2 sm:gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">{label}</p>
-            <h3 className="text-2xl font-extrabold text-slate-800 mt-1.5 tracking-tight truncate">{value}</h3>
-            {sub && <p className="text-xs text-slate-500 mt-1.5 font-medium">{sub}</p>}
+            <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">{label}</p>
+            <h3 className="text-lg sm:text-2xl font-extrabold text-slate-800 mt-1 sm:mt-1.5 tracking-tight truncate">{value}</h3>
+            {sub && <p className="text-[10px] sm:text-xs text-slate-500 mt-1 sm:mt-1.5 font-medium line-clamp-2">{sub}</p>}
           </div>
-          <div className={`clay-icon clay-icon-${color} w-12 h-12 shrink-0 text-lg`}>
+          <div className={`clay-icon clay-icon-${color} w-9 h-9 sm:w-12 sm:h-12 shrink-0 text-sm sm:text-lg !rounded-xl sm:!rounded-[18px]`}>
             <i className={icon}></i>
           </div>
         </ClayCard>
@@ -533,8 +560,8 @@
 
       if (!open) return null;
       return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm" onClick={onClose}>
-          <div className={`glass-modal w-full ${maxWidth} p-6 animate-in max-h-[92vh] overflow-y-auto`} onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-2 sm:p-4 bg-slate-900/40 backdrop-blur-sm" onClick={onClose}>
+          <div className={`glass-modal w-full ${maxWidth} p-5 sm:p-6 animate-in max-h-[88vh] sm:max-h-[92vh] overflow-y-auto`} onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-200/70">
               <h3 className="text-lg font-extrabold text-slate-800 flex items-center gap-2">
                 {icon && <i className={`${icon} text-indigo-600`}></i>}
@@ -573,7 +600,7 @@
     function Toast({ message }) {
       if (!message) return null;
       return (
-        <div className="glass-toast fixed bottom-5 right-5 z-[60] text-white px-5 py-3.5 rounded-2xl flex items-center gap-3 animate-in text-sm font-medium max-w-sm">
+        <div className="glass-toast fixed bottom-24 left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 z-[60] text-white px-4 py-3 sm:px-5 sm:py-3.5 rounded-2xl flex items-center gap-3 animate-in text-xs sm:text-sm font-medium sm:max-w-sm">
           <span className="w-7 h-7 rounded-full bg-indigo-500/80 flex items-center justify-center shrink-0">
             <i className="fas fa-sparkles text-xs"></i>
           </span>
@@ -838,7 +865,7 @@
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5">
             <StatCard
               label="Active Students"
               value={activeCount}
@@ -1292,12 +1319,19 @@
                     <button
                       key={dStr}
                       onClick={() => { setSelectedDate(dStr); setForm(f => ({ ...f, date: dStr })); }}
-                      className={`min-h-[76px] sm:min-h-[92px] p-1.5 rounded-2xl text-left flex flex-col justify-between transition border ${isSel ? 'bg-indigo-50 border-indigo-400 ring-2 ring-indigo-400/50 shadow-md' : 'bg-white/75 border-white hover:bg-white shadow-sm'}`}
+                      className={`min-h-[54px] sm:min-h-[92px] p-1 sm:p-1.5 rounded-xl sm:rounded-2xl text-left flex flex-col justify-between items-center sm:items-stretch transition border ${isSel ? 'bg-indigo-50 border-indigo-400 ring-2 ring-indigo-400/50 shadow-md' : 'bg-white/75 border-white hover:bg-white shadow-sm'}`}
                     >
-                      <span className={`text-xs font-bold inline-flex items-center justify-center ${isToday ? 'w-6 h-6 rounded-full bg-indigo-600 text-white shadow' : 'text-slate-700'}`}>{day}</span>
-                      <div className="space-y-0.5 w-full overflow-hidden">
+                      <span className={`text-[11px] sm:text-xs font-bold inline-flex items-center justify-center ${isToday ? 'w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-indigo-600 text-white shadow' : 'text-slate-700'}`}>{day}</span>
+                      {/* Mobile compact dots */}
+                      <div className="flex sm:hidden flex-wrap justify-center gap-1 pb-0.5">
+                        {slots.slice(0, 4).map(sl => (
+                          <span key={sl.scheduleId + sl.time} className={`w-1.5 h-1.5 rounded-full ${sl.approvalStatus === 'Pending' ? 'bg-amber-400' : sl.type === 'Extra / Specific Date' ? 'bg-emerald-500' : sl.studentStatus === 'On Holiday' ? 'bg-amber-300' : 'bg-indigo-500'}`}></span>
+                        ))}
+                      </div>
+                      {/* Desktop/Tablet badges */}
+                      <div className="hidden sm:block space-y-0.5 w-full overflow-hidden">
                         {slots.slice(0, 2).map(sl => (
-                          <div key={sl.scheduleId + sl.time} className={`text-[9px] sm:text-[10px] leading-tight px-1.5 py-0.5 rounded-md font-semibold truncate ${sl.approvalStatus === 'Pending' ? 'bg-amber-300 text-amber-950' : sl.type === 'Extra / Specific Date' ? 'bg-emerald-500 text-white' : sl.studentStatus === 'On Holiday' ? 'bg-amber-100 text-amber-800' : 'bg-indigo-500 text-white'}`}>
+                          <div key={sl.scheduleId + sl.time} className={`text-[10px] leading-tight px-1.5 py-0.5 rounded-md font-semibold truncate ${sl.approvalStatus === 'Pending' ? 'bg-amber-300 text-amber-950' : sl.type === 'Extra / Specific Date' ? 'bg-emerald-500 text-white' : sl.studentStatus === 'On Holiday' ? 'bg-amber-100 text-amber-800' : 'bg-indigo-500 text-white'}`}>
                             {sl.time} {sl.studentName}
                           </div>
                         ))}
@@ -1468,7 +1502,7 @@
             </div>
 
             <div className="overflow-x-auto mt-4">
-              <table className="min-w-full divide-y divide-slate-200/60 text-sm">
+              <table className="min-w-[540px] w-full divide-y divide-slate-200/60 text-sm">
                 <thead>
                   <tr className="text-left text-[11px] font-bold uppercase text-slate-500">
                     <th className="py-3 px-3 w-12">Log</th>
@@ -1653,7 +1687,7 @@
             </ClayCard>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-5">
             <StatCard label={`Hours (${formatMonthYearLabel(selectedYM)})`} value={`${currentMonthStats.totalHours.toFixed(1)} hrs`} sub={`${currentMonthStats.sessionCount} present session(s)`} icon="fas fa-clock" color="indigo" />
             <StatCard label={`Earned (${formatMonthYearLabel(selectedYM)})`} value={formatIDR(currentMonthStats.earnedFee)} sub="Accrued from attendance" icon="fas fa-coins" color="mint" />
             <StatCard label={`Collected (${formatMonthYearLabel(selectedYM)})`} value={formatIDR(currentMonthStats.collectedPaid)} sub={`${currentMonthStats.paymentCount} approved invoice(s)`} icon="fas fa-hand-holding-usd" color="blue" />
@@ -2319,26 +2353,27 @@
         <div className="min-h-screen flex flex-col">
           {/* GLASSMORPHISM STICKY NAV */}
           <header className="glass-nav sticky top-0 z-40">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 shrink-0">
-                <div className="clay-icon clay-icon-indigo w-10 h-10 text-base">
+            <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="clay-icon clay-icon-indigo w-9 h-9 sm:w-10 sm:h-10 text-sm sm:text-base shrink-0 !rounded-xl sm:!rounded-[18px]">
                   <i className="fas fa-calculator"></i>
                 </div>
-                <div className="hidden sm:block leading-tight">
-                  <p className="font-extrabold text-sm text-slate-900 tracking-tight">Tutorial Management</p>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">{currentUser?.Name || 'Admin'} • {isOwner ? 'Owner' : 'Tutor'}{isDemo ? ' (Demo)' : ''}</p>
+                <div className="leading-tight min-w-0">
+                  <p className="font-extrabold text-xs sm:text-sm text-slate-900 tracking-tight truncate">Tutorial Management</p>
+                  <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-indigo-600 truncate">{currentUser?.Name || 'Admin'} • {isOwner ? 'Owner' : 'Tutor'}{isDemo ? ' (Demo)' : ''}</p>
                 </div>
               </div>
 
-              <nav className="flex items-center gap-1 overflow-x-auto py-1">
+              {/* Desktop Navigation */}
+              <nav className="hidden md:flex items-center gap-1 overflow-x-auto no-scrollbar py-1">
                 {navItems.map(item => (
                   <button
                     key={item.id}
                     onClick={() => setActiveTab(item.id)}
-                    className={`clay-btn whitespace-nowrap px-3 sm:px-3.5 py-2 text-xs sm:text-sm flex items-center gap-1.5 ${activeTab === item.id ? 'clay-btn-primary' : 'text-slate-600 hover:bg-white/60 border-transparent'}`}
+                    className={`clay-btn whitespace-nowrap px-3.5 py-2 text-sm flex items-center gap-1.5 ${activeTab === item.id ? 'clay-btn-primary' : 'text-slate-600 hover:bg-white/60 border-transparent'}`}
                   >
                     <i className={item.icon}></i>
-                    <span className="hidden md:inline">{item.label}</span>
+                    <span>{item.label}</span>
                     {item.badge > 0 && (
                       <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-amber-400 text-amber-950 text-[10px] font-extrabold">{item.badge}</span>
                     )}
@@ -2347,17 +2382,17 @@
               </nav>
 
               <div className="flex items-center gap-1.5 shrink-0">
-                <ClayButton variant="soft" className="!p-2.5 !text-xs" onClick={refreshSheet} title="Sync Sheet Data">
+                <ClayButton variant="soft" className="!p-2 sm:!p-2.5 !text-xs !rounded-xl" onClick={refreshSheet} title="Sync Sheet Data">
                   <i className={`fas fa-sync-alt ${syncing ? 'fa-spin text-indigo-600' : ''}`}></i>
                 </ClayButton>
-                <ClayButton variant="soft" className="!p-2.5 !text-xs" onClick={() => {
+                <ClayButton variant="soft" className="!p-2 sm:!p-2.5 !text-xs !rounded-xl" onClick={() => {
                   setSettingsForm({ username: currentUser?.Username || 'admin', password: '', confirm: '' });
                   setSettingsErr('');
                   setSettingsOpen(true);
                 }} title="Admin Settings">
                   <i className="fas fa-cog"></i>
                 </ClayButton>
-                <ClayButton variant="soft" className="!p-2.5 !text-xs text-rose-600" onClick={() => setAuthed(false)} title="Logout">
+                <ClayButton variant="soft" className="!p-2 sm:!p-2.5 !text-xs !rounded-xl text-rose-600" onClick={() => setAuthed(false)} title="Logout">
                   <i className="fas fa-sign-out-alt"></i>
                 </ClayButton>
               </div>
@@ -2365,7 +2400,7 @@
           </header>
 
           {/* MAIN CONTENT */}
-          <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-20">
+          <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6 pb-28 md:pb-20">
             {isOwner && activeTab !== 'tutors' && effectiveTutorsList.length > 0 && (
               <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
                 <div className="neu-well px-3.5 py-2 flex items-center gap-2 text-xs">
@@ -2419,6 +2454,28 @@
               />
             )}
           </main>
+
+          {/* MOBILE GLASSMORPHISM BOTTOM TAB BAR */}
+          <nav className="glass-bottom-nav fixed bottom-0 inset-x-0 z-40 md:hidden px-1.5 pt-2">
+            <div className="flex items-center justify-around gap-0.5">
+              {navItems.map(item => {
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => { setActiveTab(item.id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                    className={`relative flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl transition ${active ? 'clay-btn-primary text-white shadow-md -translate-y-0.5' : 'text-slate-500 hover:text-indigo-600'}`}
+                  >
+                    <i className={`${item.icon} text-sm`}></i>
+                    <span className="text-[9px] font-bold mt-1 truncate max-w-full">{item.label}</span>
+                    {item.badge > 0 && (
+                      <span className="absolute -top-0.5 right-1.5 px-1.5 py-0.2 rounded-full bg-amber-400 text-amber-950 text-[9px] font-extrabold shadow">{item.badge}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
 
           {/* HIDDEN PRINT / RECEIPT CANVAS */}
           <div id="print-area" ref={printAreaRef} className="hidden bg-white text-black">
